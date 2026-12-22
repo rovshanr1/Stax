@@ -147,7 +147,7 @@ extension ExerciseListVC {
         cancelBtn.configuration?.imagePadding = 8
         cancelBtn.addTarget(self, action: #selector(handleCancel), for: .touchUpInside)
         navigationItem.leftBarButtonItem = UIBarButtonItem(customView: cancelBtn)
-        navigationItem.leftBarButtonItem?.hidesSharedBackground = true
+        navigationItem.leftBarButtonIthidesSharedBackground = true
     }
     
     
