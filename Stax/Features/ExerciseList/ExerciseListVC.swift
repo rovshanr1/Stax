@@ -140,14 +140,16 @@ extension ExerciseListVC: UISearchBarDelegate{
 extension ExerciseListVC {
     private func setupNavbar(){
         title = "Add Exercise"
+    
+        let leftCancelButton = UIBarButtonItem(title:
+                                                "cancel",
+                                               style: .plain,
+                                               target: self, action:  #selector(handleCancel))
+        if #available(iOS 26.0, *) {
+            leftCancelButton.hidesSharedBackground = true
+        }
+        navigationItem.leftBarButtonItem = leftCancelButton
         
-        let cancelBtn = UIButton(type: .system)
-        cancelBtn.setTitle("cancel", for: .normal)
-        cancelBtn.tintColor = .label
-        cancelBtn.configuration?.imagePadding = 8
-        cancelBtn.addTarget(self, action: #selector(handleCancel), for: .touchUpInside)
-        navigationItem.leftBarButtonItem = UIBarButtonItem(customView: cancelBtn)
-        navigationItem.leftBarButtonIthidesSharedBackground = true
     }
     
     

@@ -382,7 +382,7 @@ private extension WorkoutSessionRepositoryTests {
         }
     }
 
-    
+    /// Əvvəlki (tarixçə) workout yaradır və saxlayır
     @discardableResult
     func seedWorkout(base: Exercise,
                      daysAgo: Int = 1,
@@ -413,7 +413,7 @@ private extension WorkoutSessionRepositoryTests {
         return workout
     }
 
-
+    /// Repository save-i `context.perform` ilə asinxrondur, ona görə şərt ödənənə qədər gözləyirik
     func waitUntil(timeout: TimeInterval = 2,
                    file: StaticString = #filePath,
                    line: UInt = #line,
