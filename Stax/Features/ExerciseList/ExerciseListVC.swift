@@ -40,7 +40,7 @@ class ExerciseListVC: UIViewController {
     
     //ContentView
     let contentView = ExerciseListView()
-
+    
     override func viewDidLoad() {
         super.viewDidLoad()
         setupUI()
@@ -55,10 +55,10 @@ class ExerciseListVC: UIViewController {
     
     private func setupUI() {
         view.backgroundColor = .systemBackground
-
+        
         setupNavbar()
     }
- 
+    
     
     private func setupDelegate(){
         contentView.tableView.delegate = self
@@ -74,7 +74,7 @@ class ExerciseListVC: UIViewController {
                 return ExerciseListCell()
             }
             
-        
+            
             let cell = tableView.dequeueReusableCell(withIdentifier: ExerciseListCell.reuseIdentifier, for: indexPath) as? ExerciseListCell
             cell?.configure(with: exercise)
             return cell
@@ -91,7 +91,7 @@ class ExerciseListVC: UIViewController {
                 guard let self else {return}
                 
                 self.allExercises = exercise
-
+                
                 print("exercises: \(exercise.count)")
                 
                 var snapshot = Snapshot()
@@ -125,7 +125,7 @@ extension ExerciseListVC: UITableViewDelegate{
 
 //MARK: - SearchBarDelegate
 extension ExerciseListVC: UISearchBarDelegate{
-   func searchBar(_ searchBar: UISearchBar, textDidChange searchText: String) {
+    func searchBar(_ searchBar: UISearchBar, textDidChange searchText: String) {
         viewModel.input.searchTrigger.send(searchText)
     }
     
@@ -141,13 +141,18 @@ extension ExerciseListVC {
     private func setupNavbar(){
         title = "Add Exercise"
         
-        let cancelBtn = UIButton(type: .system)
-        cancelBtn.setTitle("cancel", for: .normal)
-        cancelBtn.tintColor = .label
-        cancelBtn.configuration?.imagePadding = 8
-        cancelBtn.addTarget(self, action: #selector(handleCancel), for: .touchUpInside)
-        navigationItem.leftBarButtonItem = UIBarButtonItem(customView: cancelBtn)
-        navigationItem.leftBarButtonItem?.hidesSharedBackground = true
+        let leftCancelButton = UIBarButtonItem(title:
+                                                "cancel",
+                                               style: .plain,
+                                               target: self,
+                                               action:  #selector(handleCancel)
+        )
+        
+        if #available(iOS 26.0, *) {
+            leftCancelButton.hidesSharedBackground = true
+        }
+        
+        navigationItem.leftBarButtonItem = leftCancelButton
     }
     
     

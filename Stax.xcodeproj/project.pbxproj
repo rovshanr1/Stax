@@ -130,7 +130,7 @@
 			attributes = {
 				BuildIndependentTargetsInParallel = 1;
 				LastSwiftUpdateCheck = 2600;
-				LastUpgradeCheck = 2650;
+				LastUpgradeCheck = 2730;
 				TargetAttributes = {
 					44AED9A92ED4E25700C33816 = {
 						CreatedOnToolsVersion = 26.0.1;
@@ -194,7 +194,7 @@
 				CODE_SIGN_ENTITLEMENTS = Stax/Stax.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = 2Z3JZRB82A;
+				DEVELOPMENT_TEAM = 3F6QT48XWK;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Stax/Info.plist;
 				INFOPLIST_KEY_LSApplicationCategoryType = "";
@@ -204,6 +204,7 @@
 				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.6;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -234,7 +235,7 @@
 				CODE_SIGN_ENTITLEMENTS = Stax/Stax.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = 2Z3JZRB82A;
+				DEVELOPMENT_TEAM = 3F6QT48XWK;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Stax/Info.plist;
 				INFOPLIST_KEY_LSApplicationCategoryType = "";
@@ -244,6 +245,7 @@
 				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.6;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
