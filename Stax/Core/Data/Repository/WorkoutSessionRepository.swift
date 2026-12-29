@@ -73,6 +73,9 @@ final class WorkoutSessionRepository: SessionServiceProtocol{
     //MARK: - Session
     
     func setupSession(workoutID: String?) -> (id: String, initialDuration: Double) {
+        // The repository is shared between sessions, so history must be reloaded for each one
+        cachedPreviousSets.removeAll()
+        
         if let id = workoutID, let existingWorkout = workoutRepo.fetch(by: id) {
             self.currentWorkout = existingWorkout
             self.isEditMode = true
@@ -265,6 +268,7 @@ final class WorkoutSessionRepository: SessionServiceProtocol{
         let pastSession = exerciseRepo.fetchPreviousSession(for: baseExercise, currentWorkout: workout)
         
         let pastSets = (pastSession?.workoutSets as? Set<WorkoutSet> ?? [])
+            .filter { $0.isCompleted }
             .sorted { $0.orderIndex < $1.orderIndex }
             .map { cdSet in
                 WorkoutSetDomainModel(

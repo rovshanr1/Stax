@@ -14,7 +14,7 @@ extension TimeInterval{
         let minutes = (totalSeconds % 3600) / 60
         let seconds = totalSeconds % 60
         
-        if minutes == 0{
+        if hours == 0 && minutes == 0{
             return String(format: "%02ds",  seconds)
         } else if hours == 0 {
             return String(format: "%02dm %02ds", minutes, seconds)
