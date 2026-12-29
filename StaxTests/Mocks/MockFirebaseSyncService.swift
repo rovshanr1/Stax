@@ -12,6 +12,8 @@ final class MockFirebaseSyncService: FirebaseSyncServiceInterface {
     var fetchResult: Result<CloudFetchResult, Error> = .success(CloudFetchResult(workouts: [], undecodableCount: 0))
     var fetchDelay: TimeInterval = 0
     var onFetch: (() -> Void)?
+    var deleteDatabaseError: Error?
+    var log = CallLog()
 
     private(set) var syncedWorkouts: [WorkoutDomainModel] = []
     private(set) var deletedWorkoutIDs: [String] = []
@@ -35,5 +37,8 @@ final class MockFirebaseSyncService: FirebaseSyncServiceInterface {
         return try fetchResult.get()
     }
 
-    func deleteDataBaseFromFirebase() async throws {}
+    func deleteDataBaseFromFirebase() async throws {
+        log.add("deleteCloudData")
+        if let deleteDatabaseError { throw deleteDatabaseError }
+    }
 }
