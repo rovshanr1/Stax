@@ -23,6 +23,29 @@ It covers everything in `Stax.xcodeproj` and similar configuration, including:
 
 **Do not push.** The owner reviews the code and pushes it.
 
+## Engineering principles
+
+**Keep the existing structure.** New code follows the architecture, folder layout, naming and style already used here (MVVM-C, module factories, `Input`/`Output` view models, protocol-based injection). Read a similar feature first and copy its shape. Do not introduce a new pattern or reorganize code without the owner's agreement.
+
+**Design**
+
+- **Separation of concerns:** views lay out, view controllers bind, view models decide, coordinators navigate, services and repositories do the work. Put code in the layer that owns the responsibility.
+- **SOLID**, in practice:
+  - *Single responsibility:* one reason to change per type.
+  - *Open/closed:* extend through a new conforming type rather than growing `switch` and flag parameters.
+  - *Liskov:* every implementation of a protocol, mocks included, honours the same contract.
+  - *Interface segregation:* small protocols that contain only what their callers use.
+  - *Dependency inversion:* depend on protocols received through the initializer, not on concrete services or singletons.
+- **DRY, KISS, YAGNI:** reuse what exists, choose the simplest solution that works, and add nothing for needs that do not exist yet.
+
+**Fixing a bug**
+
+1. Write a test that reproduces it and see it fail. `TESTING.md` explains how.
+2. Find the root cause, meaning why the wrong value or state appears, not only where it shows.
+3. Fix it there, in the existing code, with the smallest change that is correct.
+4. Do not work around it with a new file, a new layer or extra code on top. Create a file only when a genuinely new responsibility needs one.
+5. Run the whole test suite, and keep the new test.
+
 ## Commit messages
 
 Follow the style of the existing history. Look at it before you commit: `git log --no-merges --oneline -30`.
@@ -245,7 +268,6 @@ Found by reading the code on 2026-12-29 unless marked otherwise. Confirm each on
 
 **Data loss or wrong data**
 
-- Editing a workout and saving without retyping the description erases it: `WorkoutSummaryViewModel.pendingDescription` starts empty instead of loading the stored text.
 - Cancelling an edit does not undo it, because changes were already saved. They also stay local, since upload happens only on Save.
 - **Discard** on the summary screen deletes the whole workout even when editing an existing one. The cloud copy remains, so it can return on a later restore.
 - A failed upload is never retried. A workout that exists only locally is lost on logout, because logout wipes local data.
@@ -254,7 +276,6 @@ Found by reading the code on 2026-12-29 unless marked otherwise. Confirm each on
 
 **Behaviour**
 
-- Entering more than 32,767 reps crashes the app: the field has no upper limit and `WorkoutSessionRepository.updateSet` converts with `Int16(reps)`. Found by reading the code on 2026-12-30.
 - Turning Apple Health on in Settings never stores the preference, so the switch goes back to off. The switch on the summary screen works.
 - Saving offline may leave the summary screen waiting, because `syncWorkoutToCloud` awaits the server's acknowledgement. Expected from how Firestore works; not tested.
 - Changing the email updates Firestore immediately, before the user confirms through the verification link.
@@ -262,6 +283,7 @@ Found by reading the code on 2026-12-29 unless marked otherwise. Confirm each on
 
 **Configuration and cleanup**
 
+- `ChangeEmailVM` builds `NSPredicate(format: "SELF MATCHES %@")` without its argument and ignores the result. It is unused code that reads a missing argument; it did not crash in tests, but should be removed.
 - `Info.plist` uses `($IMAGEKIT_PUBLIC_KEY)` instead of `$(IMAGEKIT_PUBLIC_KEY)`, and the same for the URL. Confirmed in a build: the values arrive wrapped in parentheses. The URL is also cut to 8 characters, consistent with `//` starting a comment in xcconfig files. The effect on uploads is untested.
 - `DataSeeder` accepts a `seedURL` but ignores it and always loads the bundled file.
 - `isAccountDeletionPending` is written but never read, and is not cleared if deletion fails.

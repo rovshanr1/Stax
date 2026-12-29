@@ -2,7 +2,7 @@
 
 Start here before running, writing or reviewing tests. It records how the tests work, what has already been checked, and what to do next, so that nobody has to repeat the analysis. [`ARCHITECTURE.md`](ARCHITECTURE.md) describes the app itself.
 
-**Status on 2026-12-30:** 110 tests, all passing, on the `test` branch.
+**Status on 2026-12-30:** 154 tests, all passing, on the `test` branch.
 
 ## Read this first
 
@@ -21,23 +21,23 @@ export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 xcodebuild test -scheme Stax -destination 'platform=iOS Simulator,name=iPhone 17'
 ```
 
-Faster when repeating: build once, then run two independent parts at the same time on two simulators. One part runs the integration suites, the other runs everything else, so new unit suites are included automatically. Add new integration suites to the `INTEGRATION` list. Any two installed simulators work (`xcrun simctl list devices available`).
+Faster when repeating: build once, then run two independent parts at the same time on two simulators. The first part runs the suites named in `CORE_DATA`; the second runs everything else, so a new suite is always included. Any two installed simulators work (`xcrun simctl list devices available`).
 
 ```bash
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 DD="${DD:-${TMPDIR:-/tmp}/stax-tests}"
-INTEGRATION=(WorkoutSessionRepositoryTests WorkoutSessionMapperTests SyncManagerTests SplashVMTests WorkoutRepositoryTests)
+CORE_DATA=(WorkoutSessionRepositoryTests WorkoutSessionMapperTests SyncManagerTests SplashVMTests WorkoutRepositoryTests)
 
 xcodebuild build-for-testing -scheme Stax -derivedDataPath "$DD" \
   -destination 'platform=iOS Simulator,name=iPhone 17' || exit 1
 
 xcodebuild test-without-building -scheme Stax -derivedDataPath "$DD" \
   -destination 'platform=iOS Simulator,name=iPhone 17' -parallel-testing-enabled NO \
-  "${INTEGRATION[@]/#/-only-testing:StaxTests/}" & first=$!
+  "${CORE_DATA[@]/#/-only-testing:StaxTests/}" & first=$!
 
 xcodebuild test-without-building -scheme Stax -derivedDataPath "$DD" \
   -destination 'platform=iOS Simulator,name=iPhone Air' -parallel-testing-enabled NO \
-  "${INTEGRATION[@]/#/-skip-testing:StaxTests/}" & second=$!
+  "${CORE_DATA[@]/#/-skip-testing:StaxTests/}" & second=$!
 
 wait $first; a=$?; wait $second; b=$?
 echo "exit codes: $a $b"   # both must be 0
@@ -57,35 +57,23 @@ The tests use XCTest and run inside the real app (`TEST_HOST` is `Stax.app`). `A
 
 `StaxTests/` is a file-system-synchronized group: new files join the target without editing the project file.
 
-Integration suites (`StaxTests/IntegrationTests`, real repositories with in-memory Core Data):
+The target is organized by layer. Put a new suite in the folder of the type it tests:
 
-| Suite | Tests | Checks |
-| --- | --- | --- |
-| `WorkoutSessionRepositoryTests` | 24 | Session start, cancel and finish; exercises and sets; totals; previous values |
-| `WorkoutSessionMapperTests` | 7 | Totals, ordering, previous-value text, stable IDs |
-| `SyncManagerTests` | 5 | Restore, no duplicates, invalid IDs, missing definitions, rollback |
-| `SplashVMTests` | 6 | Launch order, retry after failure, timeout, clean-up of abandoned workouts |
-| `WorkoutRepositoryTests` | 5 | Finalizing, history filter and order, deletion |
-
-Unit suites (`StaxTests/UnitTest`, mocks or pure logic):
-
-| Suite | Tests | Checks |
-| --- | --- | --- |
-| `WorkoutSessionVMTests` | 14 | Finish, cancel, filling in values, validation, rest timer rules |
-| `WorkoutSummaryVMTests` | 11 | Save sequence and its failures, title rules, Apple Health switch |
-| `WorkoutCalculationTests` | 10 | Muscle split, calories, weight format, chart data |
-| `HomeVMTests` | 8 | List mapping, delete, share |
-| `AuthVMTests` | 7 | Login and sign-up |
-| `WorkoutSetCompletionResolverTests` | 5 | Which values a completed set gets |
-| `TimerServiceTests` | 5 | Rest timer and workout timer |
-| `TimeIntervalExtensionTests` | 3 | `formatDuration()`, including whole hours |
+| Folder | Contents |
+| --- | --- |
+| `ViewModels/` | One suite per view model or closely related group. Mocks, except `SplashVMTests`, which also uses in-memory Core Data. |
+| `Services/` | `SyncManagerTests` (in-memory Core Data) and `TimerServiceTests` |
+| `Repositories/` | Session, history and mapper suites, all with in-memory Core Data |
+| `Logic/` | Calculators, formatters and the set-completion rules. No mocks. |
+| `Mocks/` | Mocks that record calls and can be told to fail |
+| `Support/` | Shared helpers |
 
 Shared helpers:
 
 - `Support/DomainFixtures.swift`: `Fixture.workout(...)`, `.exercise(...)`, `.set(...)`, `.definition(...)` and `TestError`.
 - `Support/XCTestCase+WaitUntil.swift`: `waitUntil { ... }`.
-- `TestCoreData.makeContext()`: an empty in-memory store. It must use `PersistenceController.sharedModel`; loading a second copy of the model fills the log with Core Data errors.
-- `UnitTest/MockServices` and `UnitTest/MockRepository`: mocks that record calls and can be told to fail.
+- `Support/CallLog.swift`: shared by several mocks when a test checks the order of calls across services.
+- `Support/TestCoreData.swift`: `makeContext()` returns an empty in-memory store. It must use `PersistenceController.sharedModel`; loading a second copy of the model fills the log with Core Data errors.
 
 Which kind to choose:
 
@@ -109,39 +97,43 @@ Which kind to choose:
 
 ## Coverage
 
-Measured on 2026-12-30: 15.9% of all app lines. Most of the rest is UI layout. The logic listed below is 85 to 100% covered.
+Measured on 2026-12-30, before the account, profile, settings, exercise list and detail suites were added: 15.9% of all app lines. Most of the rest is UI layout. The logic listed below is 85 to 100% covered.
 
 | Area | State |
 | --- | --- |
 | Session, history and sync repositories; `SplashVM` | Covered. Save failures in `WorkoutSessionRepository` are not. |
-| View models for session, summary, home, login and sign-up | Covered |
+| View models | All covered, except `WorkoutViewModel`, which is empty |
 | Calculators, formatters, timers | Covered |
-| Other view models (profile, settings, account, exercise list, detail) | No tests |
-| Coordinators, views, Firebase, HealthKit and ImageKit services | No tests |
+| Other services (see [Next steps](#next-steps)) | No tests |
+| Coordinators and views | No tests |
 
 ## Already done
 
 Do not investigate these again.
 
-- **Stability:** all 110 tests ran 10 times each with no failure.
-- **Tests detect defects:** 12 deliberate bugs were planted in a copy of the app, and each made at least one test fail.
+- **Stability:** the whole suite was repeated several times with no failure.
+- **Tests detect defects:** when there were 110 tests, 12 deliberate bugs were planted in a copy of the app, and each made at least one test fail.
 - **Fixed, with regression tests:**
   - Whole hours were shown as `00s`.
   - Previous values stayed outdated in the next session, because the cache was never cleared.
   - Incomplete past sets were shown as `0kg x 0`. Only completed sets are used now, so if a middle set was skipped, later ones move up one position.
+  - Saving an edited workout without touching the description erased it.
+  - More than 32,767 reps crashed the app. The value is now limited to that maximum.
+  - Change Password stayed disabled when the current password was typed last.
+  - Edit Profile sent untrimmed text to Firestore.
 - **Restored:** the 7 mapper tests, which commit `907a255` had deleted without mentioning it.
 - **Merged `dev` into `test`:** app code was taken from `dev`, because every app change on `test` already existed there in the same or a newer form.
 - **Open question:** editing a workout shows `-` for previous values. No test covers this, because it is not decided whether it is intended. Ask the owner before changing it.
 
 ## Next steps
 
-In this order:
+The view models are done. Services come next. Many of them talk to Firebase, HealthKit or ImageKit, so test the logic around those SDKs, never the network.
 
-1. **Known defects.** `ARCHITECTURE.md` lists them. Agree with the owner which to fix, and write a failing test first. The summary and session screens are the most valuable, because those defects lose data.
-2. **`DeleteAccountVM` and `UserDataWipeService`:** deletion order, failures halfway, and which data is wiped.
-3. **`SettingsVM`, `ProfileVM`, `EditProfileVM`** and the change email, password and name view models.
-4. **`ExerciseListVM` and `WorkoutDetailVM`.**
-5. **`DataSeeder`:** seeds only an empty catalogue. Its `seedURL` is ignored today, so use the bundled file.
+1. **`UserDataWipeService`:** which keys are wiped, the pending flag, and a failing store reset. Pass its own `UserDefaults` suite and a mock `PersistenceControllerProtocol`.
+2. **`DataSeeder` and `ExerciseRepository`:** seeds only an empty catalogue, stable IDs, name search. `seedURL` is ignored today, so use the bundled file.
+3. **`WorkoutTextShareService`, `AppPreferencesService`, `UserManager`, `KeychainHelper`:** small and quick. Give `KeychainHelper` its own service name.
+4. **`FirebaseSyncService`, `UserService`, `AuthService`, `HealthKitService`, `ImageKitService`:** they create their SDK objects themselves, so they need a small injection point first. Agree on that design with the owner.
+5. **Known defects** listed in `ARCHITECTURE.md`. Agree with the owner which to fix, and start each one with a failing test. Settings never storing the Apple Health switch is a good first one.
 
 Do not write tests that lock in a known defect as if it were correct.
 
