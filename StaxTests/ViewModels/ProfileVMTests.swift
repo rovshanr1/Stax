@@ -154,6 +154,16 @@ final class ProfileVMTests: XCTestCase {
         XCTAssertEqual(userManager.currentUser?.profileImage, "old.jpg")
     }
 
+    func test_edit_save_sendsTrimmedTextToCloud() async {
+        let sut = makeEdit()
+        sut.input.nameChanged.send(" New ")
+        sut.input.bioChanged.send(" New bio\n")
+
+        _ = await save(sut)
+
+        XCTAssertEqual(users.profileUpdates, [["New", "New bio", "old.jpg"]])
+    }
+
     func test_edit_saveWithPhoto_storesUploadedURL() async {
         let sut = makeEdit()
         sut.input.profileItemSelected.send(Data([1]))
