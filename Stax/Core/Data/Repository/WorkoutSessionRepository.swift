@@ -226,7 +226,7 @@ final class WorkoutSessionRepository: SessionServiceProtocol{
         guard let setToUpdate = workoutSets.fetch(by: setID) else { return }
         
         setToUpdate.weight = weight
-        setToUpdate.reps = Int16(reps)
+        setToUpdate.reps = Int16(clamping: reps)
         setToUpdate.isCompleted = isDone
         
         persist("updateSet")
