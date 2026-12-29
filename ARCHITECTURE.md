@@ -1,107 +1,8 @@
 # Stax: Application Guide
 
-The source of truth for what Stax is and how it works. It is written for coding agents and developers who are new to the project. Read it before changing code. `README.md` is the public introduction; this file is the internal one.
+The source of truth for what Stax is and how it works, for coding agents and developers who are new to the project. The rules for working on it are in [`CLAUDE.md`](CLAUDE.md). `README.md` is the public introduction.
 
-## Documentation rules
-
-- **Every Markdown file in this repository is written in English**, whatever language the conversation or request is in.
-- When a change alters behaviour described here (a flow, the data model, a service, setup), update this file in the same change.
-- Describe what the code does today. Put defects in [Known issues](#known-issues) and remove them once fixed.
-- If this file and the code disagree, trust the code and fix this file.
-- Never write keys, tokens or other secret values here.
-
-## Changes that need the owner's permission
-
-**Do not change Xcode project settings without the owner's explicit permission.** Explain what you want to change and why, then wait for approval. This applies even when the change looks small or is needed to make a build or merge work.
-
-It covers everything in `Stax.xcodeproj` and similar configuration, including:
-
-- iOS deployment targets, supported devices, and other build settings
-- Signing, development team, bundle identifiers, capabilities and entitlements
-- Targets, schemes and Swift package dependencies
-- `Info.plist` and `.xcconfig` files
-
-**Do not push.** The owner reviews the code and pushes it.
-
-## Branches
-
-| Branch | Contains |
-| --- | --- |
-| `test` | The app plus everything for testing |
-| `dev` | The app only |
-| `main` | Released from `dev` through pull requests |
-
-**Never bring test files to `dev`.** These stay on `test`:
-
-- `StaxTests/`
-- `TESTING.md`
-- The `StaxTests` target in `Stax.xcodeproj/project.pbxproj`
-
-**From `test` to `dev`: do not use `git merge` or a plain `git cherry-pick`.** Both carry the test files along. Deleting them from `dev` after a merge is not a fix either, because the next merge of `dev` into `test` would delete them there too. Copy only the app part of each commit and keep its message:
-
-```bash
-git switch dev
-# for each commit <c> on test that is not on dev yet, oldest first
-git diff --binary <c>^ <c> -- Stax ARCHITECTURE.md | git apply --index
-git commit -C <c>
-```
-
-Skip commits that change nothing in those paths. Then check that each of these prints nothing:
-
-```bash
-git diff --stat dev test -- Stax ARCHITECTURE.md
-git ls-tree -r --name-only dev | grep -E '^(StaxTests/|TESTING.md)'
-git grep -c StaxTests dev -- Stax.xcodeproj
-```
-
-If a commit on `test` also changes the project file for the app itself, ask the owner how to bring that part over.
-
-**From `dev` to `test`:** a normal `git merge dev` is correct.
-
-## Engineering principles
-
-**Keep the existing structure.** New code follows the architecture, folder layout, naming and style already used here (MVVM-C, module factories, `Input`/`Output` view models, protocol-based injection). Read a similar feature first and copy its shape. Do not introduce a new pattern or reorganize code without the owner's agreement.
-
-**Design**
-
-- **Separation of concerns:** views lay out, view controllers bind, view models decide, coordinators navigate, services and repositories do the work. Put code in the layer that owns the responsibility.
-- **SOLID**, in practice:
-  - *Single responsibility:* one reason to change per type.
-  - *Open/closed:* extend through a new conforming type rather than growing `switch` and flag parameters.
-  - *Liskov:* every implementation of a protocol, mocks included, honours the same contract.
-  - *Interface segregation:* small protocols that contain only what their callers use.
-  - *Dependency inversion:* depend on protocols received through the initializer, not on concrete services or singletons.
-- **DRY, KISS, YAGNI:** reuse what exists, choose the simplest solution that works, and add nothing for needs that do not exist yet.
-
-**Fixing a bug**
-
-1. Write a test that reproduces it and see it fail. `TESTING.md` on the `test` branch explains how.
-2. Find the root cause, meaning why the wrong value or state appears, not only where it shows.
-3. Fix it there, in the existing code, with the smallest change that is correct.
-4. Do not work around it with a new file, a new layer or extra code on top. Create a file only when a genuinely new responsibility needs one.
-5. Run the whole test suite, and keep the new test.
-
-## Commit messages
-
-Follow the style of the existing history. Look at it before you commit: `git log --no-merges --oneline -30`.
-
-```
-type(scope): short description
-```
-
-- **Type:** `feat`, `fix`, `refactor`, `test`, `docs` or `chore`.
-- **Scope:** the feature or area in kebab-case, such as `workout-session`, `home`, `profile`, `rest-timer` or `core-data`. Reuse a scope from the history when one fits.
-- **Description:** English, starts with a lowercase imperative verb (`add`, `show`, `prevent`), no full stop. Say what changes, not which files.
-- One logical change per commit. Add a body only when the reason is not clear from the subject.
-
-Examples from this repository:
-
-```
-fix(workout-session): calculate set order before insertion
-feat(rest-timer): add state-driven rest timer service
-refactor(core-data): enforce entity identity
-test(workout-session): add repository integration tests
-```
+This file describes what the code does today. Defects go in [Known issues](#known-issues) and are removed once fixed.
 
 ## What Stax is
 
@@ -143,7 +44,7 @@ xcodebuild build -project Stax.xcodeproj -scheme Stax \
 
 If `xcodebuild` reports that it needs Xcode, prefix the command with `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`.
 
-**Tests:** they exist only on the `test` branch, together with `TESTING.md`, which explains how to run and write them. See [Branches](#branches).
+**Tests:** they exist only on the `test` branch, together with `TESTING.md`, which explains how to run and write them. See [`CLAUDE.md`](CLAUDE.md#branches).
 
 ## Repository layout
 

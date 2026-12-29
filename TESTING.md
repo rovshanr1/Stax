@@ -1,12 +1,12 @@
 # Stax: Testing Guide
 
-Start here before running, writing or reviewing tests. It records how the tests work, what has already been checked, and what to do next, so that nobody has to repeat the analysis. [`ARCHITECTURE.md`](ARCHITECTURE.md) describes the app itself.
+Start here before running, writing or reviewing tests. It records how the tests work, what has already been checked, and what to do next, so that nobody has to repeat the analysis. [`ARCHITECTURE.md`](ARCHITECTURE.md) describes the app itself, and [`CLAUDE.md`](CLAUDE.md) holds the rules for working on it.
 
 **Status on 2026-12-30:** 157 tests, all passing, on the `test` branch.
 
 ## Read this first
 
-- **Tests live only on the `test` branch.** `dev` never contains `StaxTests/`, this file or the `StaxTests` target. To move app fixes to `dev`, follow "Branches" in [`ARCHITECTURE.md`](ARCHITECTURE.md); do not merge `test` into `dev`. Run `git branch --show-current` before you start.
+- **Tests live only on the `test` branch.** `dev` never contains `StaxTests/`, this file or the `StaxTests` target. To move app fixes to `dev`, follow [Branches](CLAUDE.md#branches); do not merge `test` into `dev`. Run `git branch --show-current` before you start.
 - **Keep `test` in step with `dev`.** They were merged on 2026-12-30, and the app code was identical at that point. Before testing a file, check `git diff test dev -- Stax`. If it shows differences, merge `dev` into `test` first, or you may test outdated code.
 - **Do not repeat the full analysis.** Read [Coverage](#coverage) and [Next steps](#next-steps), pick an item, and update this file when you finish.
 
