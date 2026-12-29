@@ -273,6 +273,14 @@ class WorkoutSessionVC: UIViewController {
             }
             .store(in: &cancellables)
         
+        viewModel.output.finishValidationError
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] message in
+                guard let self else { return }
+                AlertManager.showErrorAlert(on: self, message: message)
+            }
+            .store(in: &cancellables)
+        
         viewModel.output.setValidationError
             .receive(on: DispatchQueue.main)
             .sink { [weak self] setId in

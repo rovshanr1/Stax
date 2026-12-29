@@ -37,6 +37,7 @@ final class WorkoutSessionViewModel{
         let exercises: CurrentValueSubject<[WorkoutExerciseDomainModel], Never>
         let sessionStats: CurrentValueSubject<(volume: Double, sets: Int), Never>
         let setValidationError: PassthroughSubject<String, Never>
+        let finishValidationError: PassthroughSubject<String, Never>
         let restDurations: CurrentValueSubject<[String: Double], Never>
     }
     
@@ -95,6 +96,7 @@ final class WorkoutSessionViewModel{
                             exercises: .init([]),
                             sessionStats: .init((volume: 0.0, sets: 0)),
                             setValidationError: .init(),
+                            finishValidationError: .init(),
                             restDurations: .init([:])
                             
         )
@@ -254,6 +256,11 @@ final class WorkoutSessionViewModel{
     //MARK: - Helpers
     
     private func finishSession(){
+        guard output.sessionStats.value.sets > 0 else {
+            output.finishValidationError.send("Complete at least one set before finishing.")
+            return
+        }
+        
         timerService.stop()
         
         let finalDuration = timerService.secondsElapsed
