@@ -10,19 +10,10 @@ import CoreData
 
 enum TestCoreData{
     static let modelName = "Stax"
-    
-    private static let model: NSManagedObjectModel = {
-        let bundle = Bundle(for: WorkoutSessionRepository.self)
-        guard let url = bundle.url(forResource: modelName, withExtension: "momd"),
-              let model = NSManagedObjectModel(contentsOf: url) else {
-            fatalError("Core Data model '\(modelName)' not found")
-        }
-        return model
-    }()
-    
-    
+
+    /// Uses the app's model instance. Loading a second copy makes Core Data log entity conflicts.
     static func makeContext() -> NSManagedObjectContext {
-        let container = NSPersistentContainer(name: modelName, managedObjectModel: model)
+        let container = NSPersistentContainer(name: modelName, managedObjectModel: PersistenceController.sharedModel)
         let description = NSPersistentStoreDescription()
         description.type = NSInMemoryStoreType
         container.persistentStoreDescriptions = [description]

@@ -2,47 +2,53 @@
 //  MockWorkoutRepository.swift
 //  StaxTests
 //
-//  Created by Rovshan Rasulov on 11.06.26.
-//
 
 import Foundation
-@testable import Stax
 import Combine
+@testable import Stax
 
-final class MockWorkoutRepository: WorkoutRepositoryProtocol{
-    let workoutPublisher: CurrentValueSubject<[Stax.WorkoutDomainModel]?, Never>
-    
-    func fetchWorkoutDetails(by id: String) -> Stax.WorkoutDomainModel? {
-        return nil
+@MainActor
+final class MockWorkoutRepository: WorkoutRepositoryProtocol {
+    struct FinalizeCall {
+        let id: String
+        let title: String
+        let description: String
     }
-    
-    func finalizeWorkout(id: String, title: String, description: String, stats: Stax.WorkoutStats) async throws -> Stax.WorkoutDomainModel {
-        return Stax.WorkoutDomainModel(id: "", name: "", duration: 0, volume: 0, workoutDescription: "", date: Date(), caloriesBurned: 0, sets: 0, workoutExercises: [])
-    }
-    
-    
-    
-    var isFetchWorkoutCalled = false
-    var capturedDeletedWorkoutID: String?
-    
-    var stubbedWorkoutToReturn: Stax.WorkoutDomainModel?
-    
-    init(initialWorkouts: [Stax.WorkoutDomainModel] = []) {
+
+    let workoutPublisher: CurrentValueSubject<[WorkoutDomainModel]?, Never>
+
+    var stubbedWorkoutToReturn: WorkoutDomainModel?
+    var stubbedWorkoutDetails: WorkoutDomainModel?
+    var finalizeError: Error?
+
+    private(set) var isFetchWorkoutCalled = false
+    private(set) var capturedDeletedWorkoutID: String?
+    private(set) var finalizeCalls: [FinalizeCall] = []
+
+    init(initialWorkouts: [WorkoutDomainModel] = []) {
         self.workoutPublisher = CurrentValueSubject(initialWorkouts)
     }
-    
-    
+
     func fetchWorkouts() {
         isFetchWorkoutCalled = true
     }
-    
+
     func deleteWorkout(by id: String) {
         capturedDeletedWorkoutID = id
     }
-    
-    func getWorkout(by id: String) -> Stax.WorkoutDomainModel? {
-        return stubbedWorkoutToReturn
+
+    func getWorkout(by id: String) -> WorkoutDomainModel? {
+        stubbedWorkoutToReturn
     }
-    
-    
+
+    func fetchWorkoutDetails(by id: String) -> WorkoutDomainModel? {
+        stubbedWorkoutDetails
+    }
+
+    func finalizeWorkout(id: String, title: String, description: String, stats: WorkoutStats) async throws -> WorkoutDomainModel {
+        finalizeCalls.append(FinalizeCall(id: id, title: title, description: description))
+        if let finalizeError { throw finalizeError }
+        return Fixture.workout(id: id, name: title, duration: stats.duration,
+                               volume: stats.volume, description: description)
+    }
 }

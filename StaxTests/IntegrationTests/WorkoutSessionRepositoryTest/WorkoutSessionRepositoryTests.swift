@@ -141,12 +141,15 @@ final class WorkoutSessionRepositoryTests: XCTestCase {
         XCTAssertFalse(exercise.workoutSets[0].isCompleted)
     }
 
-    func test_addExercise_unknownID_doesNothing() {
+    func test_addExercise_unknownID_doesNothing() async {
         startSession()
+        let bench = makeBaseExercise(name: "Bench Press")
 
         sut.addExercise(exerciseID: UUID().uuidString)
+        // A later valid change flushes any wrong insert made by the call above
+        await addExercise(bench, expectedCount: 1)
 
-        XCTAssertTrue(exercises.isEmpty)
+        XCTAssertEqual(exercises.map { $0.exercise?.name }, ["Bench Press"])
     }
 
     func test_addExercise_assignsIncreasingOrderIndex() async {
@@ -440,20 +443,5 @@ private extension WorkoutSessionRepositoryTests {
 
         try! context.save()
         return workout
-    }
-
-    /// Repository save-i `context.perform` ilə asinxrondur, ona görə şərt ödənənə qədər gözləyirik
-    func waitUntil(timeout: TimeInterval = 2,
-                   file: StaticString = #filePath,
-                   line: UInt = #line,
-                   _ condition: () -> Bool) async {
-        let deadline = Date().addingTimeInterval(timeout)
-        while !condition() {
-            if Date() > deadline {
-                XCTFail("Şərt \(timeout) saniyə ərzində ödənmədi", file: file, line: line)
-                return
-            }
-            try? await Task.sleep(nanoseconds: 10_000_000)
-        }
     }
 }
