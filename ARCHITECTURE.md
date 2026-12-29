@@ -232,6 +232,7 @@ Found by reading the code on 2026-12-29 unless marked otherwise. Confirm each on
 
 **Behaviour**
 
+- Entering more than 32,767 reps crashes the app: the field has no upper limit and `WorkoutSessionRepository.updateSet` converts with `Int16(reps)`. Found by reading the code on 2026-12-30.
 - Turning Apple Health on in Settings never stores the preference, so the switch goes back to off. The switch on the summary screen works.
 - Saving offline may leave the summary screen waiting, because `syncWorkoutToCloud` awaits the server's acknowledgement. Expected from how Firestore works; not tested.
 - Changing the email updates Firestore immediately, before the user confirms through the verification link.
