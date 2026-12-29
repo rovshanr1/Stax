@@ -10,6 +10,19 @@ The source of truth for what Stax is and how it works. It is written for coding 
 - If this file and the code disagree, trust the code and fix this file.
 - Never write keys, tokens or other secret values here.
 
+## Changes that need the owner's permission
+
+**Do not change Xcode project settings without the owner's explicit permission.** Explain what you want to change and why, then wait for approval. This applies even when the change looks small or is needed to make a build or merge work.
+
+It covers everything in `Stax.xcodeproj` and similar configuration, including:
+
+- iOS deployment targets, supported devices, and other build settings
+- Signing, development team, bundle identifiers, capabilities and entitlements
+- Targets, schemes and Swift package dependencies
+- `Info.plist` and `.xcconfig` files
+
+**Do not push.** The owner reviews the code and pushes it.
+
 ## What Stax is
 
 Stax is a native iPhone app for logging strength workouts. A user signs in, starts an empty workout, adds exercises from a built-in catalogue, records weight and reps per set, and saves the session. They can then browse, edit, share and delete past workouts, and see totals and charts.
