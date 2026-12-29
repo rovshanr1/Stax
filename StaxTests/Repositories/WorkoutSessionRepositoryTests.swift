@@ -267,6 +267,17 @@ final class WorkoutSessionRepositoryTests: XCTestCase {
         XCTAssertEqual(exercises[0].workoutSets[0].id, setID)
     }
 
+    func test_updateSet_hugeReps_areLimitedInsteadOfCrashing() async {
+        startSession()
+        let bench = makeBaseExercise(name: "Bench Press")
+        await addExercise(bench, expectedCount: 1)
+
+        sut.updateSet(setID: exercises[0].workoutSets[0].id, weight: 1, reps: 40_000, isDone: true)
+        await waitUntil { self.stats.sets == 1 }
+
+        XCTAssertEqual(exercises[0].workoutSets[0].reps, Int16.max)
+    }
+
     func test_deleteSet_reindexesRemaining() async {
         startSession()
         let bench = makeBaseExercise(name: "Bench Press")
