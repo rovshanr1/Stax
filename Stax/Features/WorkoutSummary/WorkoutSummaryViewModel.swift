@@ -21,6 +21,7 @@ final class WorkoutSummaryViewModel {
     
     struct Output {
         let defaultTitle: CurrentValueSubject<String, Never>
+        let defaultDescription: CurrentValueSubject<String, Never>
         let finished: PassthroughSubject<Void, Never>
         let workoutStats: PassthroughSubject<WorkoutSummaryPresentation, Never>
         let isHealthKitSyncEnabled: CurrentValueSubject<Bool, Never>
@@ -37,7 +38,7 @@ final class WorkoutSummaryViewModel {
     private let workoutDate: Date
     
     private var pendingTitle: String
-    private var pendingDescription: String = ""
+    private var pendingDescription: String
     
     //Preference/External Services
     private var preferencesService: AppPreferencesServiceInterface
@@ -65,6 +66,7 @@ final class WorkoutSummaryViewModel {
         let existingWorkout = workoutRepository.fetchWorkoutDetails(by: workoutID)
         self.workoutDate = existingWorkout?.date ?? Date()
         self.pendingTitle = existingWorkout?.name ?? ""
+        self.pendingDescription = existingWorkout?.workoutDescription ?? ""
         
         self.input = Input(
             viewDidLoad: .init(),
@@ -77,6 +79,7 @@ final class WorkoutSummaryViewModel {
         
         self.output = Output(
             defaultTitle: .init(""),
+            defaultDescription: .init(pendingDescription),
             finished: .init(),
             workoutStats: .init(),
             isHealthKitSyncEnabled: .init(preferencesService.isHealthKitSyncEnabled),

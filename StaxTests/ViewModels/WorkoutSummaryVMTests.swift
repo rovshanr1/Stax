@@ -172,4 +172,28 @@ final class WorkoutSummaryVMTests: XCTestCase {
         XCTAssertFalse(preferences.isHealthKitSyncEnabled)
         XCTAssertEqual(health.authorizationRequestCount, 0)
     }
+
+    //MARK: - Editing an existing workout
+    func test_save_existingWorkout_keepsUntouchedDescription() async {
+        repository.stubbedWorkoutDetails = Fixture.workout(name: "Leg Day", description: "Felt strong")
+        makeSUT()
+        XCTAssertEqual(sut.output.defaultDescription.value, "Felt strong")
+
+        sut.input.saveWorkout.send()
+        await waitUntil { self.finishedCount == 1 }
+
+        XCTAssertEqual(repository.finalizeCalls.first?.title, "Leg Day")
+        XCTAssertEqual(repository.finalizeCalls.first?.description, "Felt strong")
+    }
+
+    func test_save_existingWorkout_canClearDescription() async {
+        repository.stubbedWorkoutDetails = Fixture.workout(description: "Felt strong")
+        makeSUT()
+
+        sut.input.updateDescription.send("")
+        sut.input.saveWorkout.send()
+        await waitUntil { self.finishedCount == 1 }
+
+        XCTAssertEqual(repository.finalizeCalls.first?.description, "")
+    }
 }

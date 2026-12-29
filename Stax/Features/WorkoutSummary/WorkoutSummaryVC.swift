@@ -98,6 +98,13 @@ class WorkoutSummaryVC: UIViewController {
             }
             .store(in: &cancellables)
         
+        viewModel.output.defaultDescription
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] description in
+                self?.contentView.descriptionView.configureDescription(description)
+            }
+            .store(in: &cancellables)
+        
         viewModel.output.isHealthKitSyncEnabled
             .receive(on: DispatchQueue.main)
             .sink { [weak self] isEnabled in
