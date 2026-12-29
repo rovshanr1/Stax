@@ -15,12 +15,11 @@ final class DataRepository<T: NSManagedObject>: GenericRepository{
     
     //Properties
     private let context: NSManagedObjectContext
-    
+    private var cancellables: Set<AnyCancellable> = []
+
     private var entityName: String {
         T.entity().name ?? String(describing: T.self)
     }
-
-    private var cancellables: Set<AnyCancellable> = []
     
     init(context: NSManagedObjectContext) {
         self.context = context
@@ -180,6 +179,15 @@ final class DataRepository<T: NSManagedObject>: GenericRepository{
         if context.hasChanges{
             context.rollback()
         }
+    }
+    
+    func saveNow() throws {
+        guard context.hasChanges else { return }
+        try context.save()
+    }
+    
+    func deleteNow(_ object: T) {
+        context.delete(object)
     }
 }
 

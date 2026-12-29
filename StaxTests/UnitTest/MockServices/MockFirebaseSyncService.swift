@@ -19,8 +19,8 @@ final class MockFirebaseSyncService: FirebaseSyncServiceInterface{
         
     }
     
-    func fetchInitialWorkoutsFromCloud() async throws -> [Stax.WorkoutDomainModel] {
-        return []
+    func fetchInitialWorkoutsFromCloud() async throws -> Stax.CloudFetchResult {
+        return CloudFetchResult(workouts: [], undecodableCount: 0)
     }
     
     func deleteDataBaseFromFirebase() async throws {

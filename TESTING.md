@@ -1,13 +1,13 @@
 # Stax: Testing Guide
 
-Start here before running, writing or reviewing tests. It records how the tests work, what has already been checked, and what to do next, so that nobody has to repeat the analysis. `ARCHITECTURE.md` (on `dev`) describes the app itself.
+Start here before running, writing or reviewing tests. It records how the tests work, what has already been checked, and what to do next, so that nobody has to repeat the analysis. [`ARCHITECTURE.md`](ARCHITECTURE.md) describes the app itself.
 
 **Status on 2026-12-30:** 37 tests, all passing, on the `test` branch.
 
 ## Read this first
 
-- **Tests exist only on the `test` branch.** `dev` has no `StaxTests` target. Run `git branch --show-current` before you start.
-- **`test` is behind `dev`.** Some app code differs a lot, notably `SyncManager`, `SplashVM` and `FirebaseSyncService`. Compare with `git diff test dev -- <file>` before analysing or testing a file, or you may be working on outdated code.
+- **Tests live on the `test` branch.** `dev` has no `StaxTests` target until `test` is merged into it. Run `git branch --show-current` before you start.
+- **Keep `test` in step with `dev`.** They were merged on 2026-12-30, and the app code was identical at that point. Before testing a file, check `git diff test dev -- Stax`. If it shows differences, merge `dev` into `test` first, or you may test outdated code.
 - **Do not repeat the full analysis.** Read [Coverage](#coverage) and [Next steps](#next-steps), pick an item, and update this file when you finish.
 
 ## Running the tests
@@ -104,26 +104,22 @@ Do not investigate these again.
   - Previous values stayed outdated in the next session, because the cache was never cleared.
   - Incomplete past sets were shown as `0kg x 0`. Only completed sets are used now, so if a middle set was skipped, later ones move up one position.
 - **Restored:** the 7 mapper tests, which commit `907a255` had deleted without mentioning it.
+- **Merged `dev` into `test`:** app code was taken from `dev`, because every app change on `test` already existed there in the same or a newer form.
 - **Open question:** editing a workout shows `-` for previous values. No test covers this, because it is not decided whether it is intended. Ask the owner before changing it.
 
 ## Next steps
 
 In this order:
 
-1. **Bring `test` up to date with `dev`.** Expect conflicts in about a dozen files, including `project.pbxproj`, `HomeVM`, `SplashVM` and `FirebaseSyncService`.
-   - For app code, start from the `dev` version and check whether `test` has anything worth keeping.
-   - In `project.pbxproj`, keep both the `StaxTests` target and the changes from `dev`.
-   - In `MockFirebaseSyncService`, `fetchInitialWorkoutsFromCloud()` must return `CloudFetchResult`.
-   - Afterwards, update the test note in `ARCHITECTURE.md`, which says `dev` has no test target.
-2. **Improve the existing tests.**
+1. **Improve the existing tests.**
    - Load the model in `TestCoreData` from `PersistenceController.sharedModel`. This should remove the log noise; not tried yet.
    - Apply rule 5 to `test_addExercise_unknownID_doesNothing`.
    - Make `MockFirebaseSyncService` record calls, and assert the cloud deletion in `HomeVMTests`.
-3. **Pure logic, quick to write:** `WorkoutSetCompletionResolver`, `MuscleSplitCalculation`, `MonthlyChartCalculator`, `WorkoutCalorieCalculator`, `formatWeight()`.
-4. **`WorkoutSessionVM`:** finishing, filling in previous values, validation errors, and rest timer start and stop. Needs mocks for the session service and both timers.
-5. **`SyncManager` and `SplashVM`, only after step 1:** restore, invalid IDs, missing exercise definitions, rollback, timeout, and when `isSeededFromFirebase` is set. Inject a separate `UserDefaults` suite and a short `cloudFetchTimeout`.
-6. **`WorkoutRepository.finalizeWorkout`** and the summary save sequence.
-7. **Login and sign-up view models.**
+2. **Pure logic, quick to write:** `WorkoutSetCompletionResolver`, `MuscleSplitCalculation`, `MonthlyChartCalculator`, `WorkoutCalorieCalculator`, `formatWeight()`.
+3. **`WorkoutSessionVM`:** finishing, filling in previous values, validation errors, and rest timer start and stop. Needs mocks for the session service and both timers.
+4. **`SyncManager` and `SplashVM`:** restore, invalid IDs, missing exercise definitions, rollback, timeout, and when `isSeededFromFirebase` is set. Inject a separate `UserDefaults` suite and a short `cloudFetchTimeout`.
+5. **`WorkoutRepository.finalizeWorkout`** and the summary save sequence.
+6. **Login and sign-up view models.**
 
 `ARCHITECTURE.md` lists known app defects. Each one that gets fixed should get a regression test.
 
