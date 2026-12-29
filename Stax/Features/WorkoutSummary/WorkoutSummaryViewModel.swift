@@ -33,6 +33,7 @@ final class WorkoutSummaryViewModel {
     let output: Output
     
     private let workoutRepository: WorkoutRepositoryProtocol
+    private let sessionService: SessionServiceProtocol
     private let stats: WorkoutStats
     private let workoutID: String
     private let workoutDate: Date
@@ -51,6 +52,7 @@ final class WorkoutSummaryViewModel {
     
     init(workoutID: String,
          workoutRepository: WorkoutRepositoryProtocol,
+         sessionService: SessionServiceProtocol,
          stats: WorkoutStats,
          preferancesService: AppPreferencesServiceInterface = AppPreferencesService(),
          healthKitService: HealthKitServiceInterface = HealthKitService(),
@@ -58,6 +60,7 @@ final class WorkoutSummaryViewModel {
     ) {
         self.workoutID = workoutID
         self.workoutRepository = workoutRepository
+        self.sessionService = sessionService
         self.stats = stats
         self.preferencesService = preferancesService
         self.healthKitService = healthKitService
@@ -122,8 +125,7 @@ final class WorkoutSummaryViewModel {
         
         input.discardWorkout
             .sink { [weak self] in
-                guard let self else { return }
-                self.workoutRepository.deleteWorkout(by: self.workoutID)
+                self?.sessionService.cancelWorkoutSession()
             }
             .store(in: &cancellables)
     }

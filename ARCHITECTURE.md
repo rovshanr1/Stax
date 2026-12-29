@@ -249,6 +249,8 @@ Both timers calculate from dates rather than counting ticks, so they stay correc
 
 Editing reopens the session screen with an existing workout ID, and the timer continues from the saved duration. Changes apply directly to the stored workout as they are made.
 
+`WorkoutSessionRepository` keeps the original in memory while editing. **Cancel** on the session screen and **Discard** on the summary screen both call `cancelWorkoutSession()`: a new workout is deleted, an edited one is written back to its original state.
+
 ### History, detail and profile
 
 - **Home** lists all finished workouts, with edit, share (plain text) and delete. Delete removes the local and the cloud copy.
@@ -268,8 +270,7 @@ Found by reading the code on 2026-12-29 unless marked otherwise. Confirm each on
 
 **Data loss or wrong data**
 
-- Cancelling an edit does not undo it, because changes were already saved. They also stay local, since upload happens only on Save.
-- **Discard** on the summary screen deletes the whole workout even when editing an existing one. The cloud copy remains, so it can return on a later restore.
+- If the app is terminated during an edit, the changes made so far stay, because the original is held only in memory.
 - A failed upload is never retried. A workout that exists only locally is lost on logout, because logout wipes local data.
 - Leaving the app on the summary screen keeps the workout locally as "Unknown Workout" without uploading it.
 - Apple Health receives `Workout.date` (the start) as the end time, so sessions are recorded one duration too early. Saving an edited workout adds a second Health entry.
