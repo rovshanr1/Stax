@@ -141,6 +141,17 @@ final class AccountVMTests: XCTestCase {
         XCTAssertFalse(sut.output.isUpdateButtonEnabled.value)
     }
 
+    func test_password_button_updatesWhenCurrentPasswordIsTypedLast() {
+        let sut = ChangePasswordVM(authService: auth)
+
+        sut.input.passwordChanged.send("abcd1234")
+        sut.input.currentPassword.send("current")
+        XCTAssertTrue(sut.output.isUpdateButtonEnabled.value)
+
+        sut.input.currentPassword.send("")
+        XCTAssertFalse(sut.output.isUpdateButtonEnabled.value)
+    }
+
     func test_password_save_sendsBothPasswords() async {
         let sut = ChangePasswordVM(authService: auth)
         let log = record(saved: sut.output.saveCompletion, error: sut.output.errorMessage)
