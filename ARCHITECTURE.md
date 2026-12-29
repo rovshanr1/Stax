@@ -23,6 +23,28 @@ It covers everything in `Stax.xcodeproj` and similar configuration, including:
 
 **Do not push.** The owner reviews the code and pushes it.
 
+## Commit messages
+
+Follow the style of the existing history. Look at it before you commit: `git log --no-merges --oneline -30`.
+
+```
+type(scope): short description
+```
+
+- **Type:** `feat`, `fix`, `refactor`, `test`, `docs` or `chore`.
+- **Scope:** the feature or area in kebab-case, such as `workout-session`, `home`, `profile`, `rest-timer` or `core-data`. Reuse a scope from the history when one fits.
+- **Description:** English, starts with a lowercase imperative verb (`add`, `show`, `prevent`), no full stop. Say what changes, not which files.
+- One logical change per commit. Add a body only when the reason is not clear from the subject.
+
+Examples from this repository:
+
+```
+fix(workout-session): calculate set order before insertion
+feat(rest-timer): add state-driven rest timer service
+refactor(core-data): enforce entity identity
+test(workout-session): add repository integration tests
+```
+
 ## What Stax is
 
 Stax is a native iPhone app for logging strength workouts. A user signs in, starts an empty workout, adds exercises from a built-in catalogue, records weight and reps per set, and saves the session. They can then browse, edit, share and delete past workouts, and see totals and charts.
