@@ -11,6 +11,7 @@ import Combine
 final class WorkoutSummaryVMTests: XCTestCase {
 
     private var repository: MockWorkoutRepository!
+    private var session: MockSessionService!
     private var preferences: MockPreferencesService!
     private var health: MockHealthKitService!
     private var cloud: MockFirebaseSyncService!
@@ -23,6 +24,7 @@ final class WorkoutSummaryVMTests: XCTestCase {
     override func setUp() async throws {
         try await super.setUp()
         repository = MockWorkoutRepository()
+        session = MockSessionService()
         preferences = MockPreferencesService()
         health = MockHealthKitService()
         cloud = MockFirebaseSyncService()
@@ -37,6 +39,7 @@ final class WorkoutSummaryVMTests: XCTestCase {
         cloud = nil
         health = nil
         preferences = nil
+        session = nil
         repository = nil
         try await super.tearDown()
     }
@@ -46,6 +49,7 @@ final class WorkoutSummaryVMTests: XCTestCase {
         sut = WorkoutSummaryViewModel(
             workoutID: "W1",
             workoutRepository: repository,
+            sessionService: session,
             stats: WorkoutStats(duration: 3600, volume: 1500, totalSets: 9, caloriesBurned: 360),
             preferancesService: preferences,
             healthKitService: health,
@@ -138,10 +142,12 @@ final class WorkoutSummaryVMTests: XCTestCase {
         XCTAssertEqual(cloud.syncedWorkouts.count, 1)
     }
 
-    func test_discard_deletesWorkout() {
+    /// Only the session knows whether to delete a new workout or restore an edited one
+    func test_discard_leavesDecisionToSession() {
         sut.input.discardWorkout.send()
 
-        XCTAssertEqual(repository.capturedDeletedWorkoutID, "W1")
+        XCTAssertEqual(session.cancelCallCount, 1)
+        XCTAssertNil(repository.capturedDeletedWorkoutID)
     }
 
     //MARK: - Apple Health switch

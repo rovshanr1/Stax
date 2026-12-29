@@ -2,7 +2,7 @@
 
 Start here before running, writing or reviewing tests. It records how the tests work, what has already been checked, and what to do next, so that nobody has to repeat the analysis. [`ARCHITECTURE.md`](ARCHITECTURE.md) describes the app itself.
 
-**Status on 2026-12-30:** 154 tests, all passing, on the `test` branch.
+**Status on 2026-12-30:** 156 tests, all passing, on the `test` branch.
 
 ## Read this first
 
@@ -118,6 +118,7 @@ Do not investigate these again.
   - Previous values stayed outdated in the next session, because the cache was never cleared.
   - Incomplete past sets were shown as `0kg x 0`. Only completed sets are used now, so if a middle set was skipped, later ones move up one position.
   - Saving an edited workout without touching the description erased it.
+  - Discarding an edited workout on the summary screen deleted it, and cancelling an edit kept the changes.
   - More than 32,767 reps crashed the app. The value is now limited to that maximum.
   - Change Password stayed disabled when the current password was typed last.
   - Edit Profile sent untrimmed text to Firestore.

@@ -39,7 +39,11 @@ final class WorkoutSessionRepositoryTests: XCTestCase {
         sut = WorkoutSessionRepository(baseExerciseRepo: baseRepo,
                                        exerciseRepo: exerciseRepo,
                                        workoutSets: setRepo,
-                                       workoutRepo: workoutRepo)
+                                       workoutRepo: workoutRepo,
+                                       syncManager: SyncManager(workoutRepo: workoutRepo,
+                                                                exerciseRepo: exerciseRepo,
+                                                                setRepo: setRepo,
+                                                                exercise: baseRepo))
 
         sut.exercisesPublisher
             .sink { [weak self] in self?.exercises = $0 }
@@ -115,6 +119,49 @@ final class WorkoutSessionRepositoryTests: XCTestCase {
         XCTAssertNotNil(workoutRepo.fetch(by: savedID))
         XCTAssertNil(sut.currentWorkoutID)
         XCTAssertTrue(exercises.isEmpty)
+    }
+
+    func test_cancel_editMode_restoresOriginalWorkout() async {
+        let bench = makeBaseExercise(name: "Bench Press")
+        let squat = makeBaseExercise(name: "Squat")
+        let saved = seedWorkout(base: bench, duration: 1800, sets: [(80, 8, true), (85, 6, true)])
+        saved.name = "Push Day"
+        try! context.save()
+        let savedID = saved.id!.uuidString
+        let original = workoutRepo.fetch(by: savedID)!.toDomain()
+
+        // Change everything the session screen can change, then finish as if going to the summary
+        _ = sut.setupSession(workoutID: savedID)
+        let sets = exercises[0].workoutSets
+        sut.updateSet(setID: sets[0].id, weight: 1, reps: 1, isDone: false)
+        sut.deleteSet(setID: sets[1].id)
+        await waitUntil { self.exercises.first?.workoutSets.count == 1 }
+        sut.updateExerciseNote(workoutExerciseID: exercises[0].id, note: "Changed")
+        sut.replaceExercise(workoutExerciseID: exercises[0].id, with: squat.id!.uuidString)
+        await addExercise(squat, expectedCount: 2)
+        sut.finishWorkout(duration: 9999)
+        await waitUntil { !self.context.hasChanges }
+
+        sut.cancelWorkoutSession()
+
+        let restored = workoutRepo.fetch(by: savedID)?.toDomain()
+        XCTAssertEqual(restored?.name, "Push Day")
+        XCTAssertEqual(restored?.duration, 1800)
+        XCTAssertEqual(restored?.workoutExercises, original.workoutExercises)
+        XCTAssertEqual(setRepo.fetch().count, 2, "No orphaned sets")
+        XCTAssertFalse(context.hasChanges, "The restored workout must be saved")
+        XCTAssertNil(sut.currentWorkoutID)
+    }
+
+    func test_cancel_newWorkoutAfterFinish_deletesIt() async {
+        let id = startSession()
+        sut.finishWorkout(duration: 300)
+        await waitUntil { !self.context.hasChanges }
+
+        sut.cancelWorkoutSession()
+        await waitUntil { self.sut.currentWorkoutID == nil }
+
+        XCTAssertNil(workoutRepo.fetch(by: id))
     }
 
     func test_finishWorkout_savesDuration() async {
