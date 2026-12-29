@@ -350,6 +350,35 @@ final class WorkoutSessionRepositoryTests: XCTestCase {
 
         XCTAssertEqual(exercises[0].workoutSets[0].previous, "120kg x 5")
     }
+
+    func test_previousSets_areRefreshedInNextSession() async {
+        let bench = makeBaseExercise(name: "Bench Press")
+        seedWorkout(base: bench, sets: [(80, 8, true)])
+        startSession()
+        await addExercise(bench, expectedCount: 1)
+        XCTAssertEqual(exercises[0].workoutSets[0].previous, "80kg x 8")
+
+        sut.updateSet(setID: exercises[0].workoutSets[0].id, weight: 100, reps: 5, isDone: true)
+        await waitUntil { self.stats.sets == 1 }
+        sut.finishWorkout(duration: 600)
+        await waitUntil { !self.context.hasChanges }
+
+        startSession()
+        await addExercise(bench, expectedCount: 1)
+
+        XCTAssertEqual(exercises[0].workoutSets[0].previous, "100kg x 5")
+    }
+
+    func test_previousSets_ignoreIncompleteSetsOfFinishedWorkout() async {
+        let bench = makeBaseExercise(name: "Bench Press")
+        seedWorkout(base: bench, sets: [(80, 8, true), (0, 0, false)])
+        startSession()
+        await addExercise(bench, expectedCount: 1)
+        await addSet(to: 0, expectedSets: 2)
+
+        XCTAssertEqual(exercises[0].workoutSets.map(\.previous), ["80kg x 8", "-"])
+        XCTAssertNil(exercises[0].workoutSets[1].previousWeight)
+    }
 }
 
 //MARK: - Helpers
