@@ -240,7 +240,7 @@ A failed or timed-out restore does not block launch; it is retried next time. `S
 3. Completing a set goes through `WorkoutSetCompletionResolver`. Empty weight or reps are filled from the previous values. If a required value is still missing, the row shakes and the set stays incomplete. Only weighted exercises require weight.
 4. Volume is weight × reps over completed sets only.
 5. If the exercise has a rest duration, completing a set starts the rest timer, except for the exercise's last set. Undoing that set stops it. Rest durations are held in memory for the session only.
-6. **Finish** stores the duration and opens the summary. Calories are estimated at a flat 6 kcal per minute.
+6. **Finish** needs at least one completed set, when editing too. Otherwise an alert is shown and the session continues. It then stores the duration and opens the summary. Calories are estimated at a flat 6 kcal per minute.
 7. **Save** runs in sequence: Core Data, Firestore, then Apple Health if enabled. Cloud and Health failures show a warning but keep the local workout.
 
 Both timers calculate from dates rather than counting ticks, so they stay correct after the app is suspended.

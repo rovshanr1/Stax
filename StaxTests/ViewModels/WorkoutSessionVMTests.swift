@@ -73,10 +73,27 @@ final class WorkoutSessionVMTests: XCTestCase {
         XCTAssertEqual(event?.1.caloriesBurned, 60)
     }
 
+    func test_finish_withoutCompletedSet_keepsSessionRunning() {
+        var finishCount = 0
+        var errors: [String] = []
+        sut.output.finishValidationError.sink { errors.append($0) }.store(in: &cancellables)
+        sut.output.finishWorkoutEvent.sink { _ in finishCount += 1 }.store(in: &cancellables)
+        sut.input.viewDidAppear.send()
+        showExercise(sets: [Fixture.set(id: "S1", weight: 80, reps: 8)])
+
+        sut.input.didTapFinish.send()
+
+        XCTAssertEqual(errors.count, 1)
+        XCTAssertEqual(finishCount, 0)
+        XCTAssertTrue(session.finishedDurations.isEmpty, "Saving the duration would add the workout to Home")
+        XCTAssertTrue(timer.isRunning)
+    }
+
     func test_finish_withoutActiveWorkout_doesNothing() {
         var eventCount = 0
         sut.output.finishWorkoutEvent.sink { _ in eventCount += 1 }.store(in: &cancellables)
         session.currentWorkoutID = nil
+        session.stats.send((volume: 640, sets: 3))
 
         sut.input.didTapFinish.send()
 
