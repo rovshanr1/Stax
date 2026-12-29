@@ -268,6 +268,7 @@ final class WorkoutSessionRepository: SessionServiceProtocol{
         let pastSession = exerciseRepo.fetchPreviousSession(for: baseExercise, currentWorkout: workout)
         
         let pastSets = (pastSession?.workoutSets as? Set<WorkoutSet> ?? [])
+            .filter { $0.isCompleted }
             .sorted { $0.orderIndex < $1.orderIndex }
             .map { cdSet in
                 WorkoutSetDomainModel(
