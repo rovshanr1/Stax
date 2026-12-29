@@ -23,6 +23,41 @@ It covers everything in `Stax.xcodeproj` and similar configuration, including:
 
 **Do not push.** The owner reviews the code and pushes it.
 
+## Branches
+
+| Branch | Contains |
+| --- | --- |
+| `test` | The app plus everything for testing |
+| `dev` | The app only |
+| `main` | Released from `dev` through pull requests |
+
+**Never bring test files to `dev`.** These stay on `test`:
+
+- `StaxTests/`
+- `TESTING.md`
+- The `StaxTests` target in `Stax.xcodeproj/project.pbxproj`
+
+**From `test` to `dev`: do not use `git merge` or a plain `git cherry-pick`.** Both carry the test files along. Deleting them from `dev` after a merge is not a fix either, because the next merge of `dev` into `test` would delete them there too. Copy only the app part of each commit and keep its message:
+
+```bash
+git switch dev
+# for each commit <c> on test that is not on dev yet, oldest first
+git diff --binary <c>^ <c> -- Stax ARCHITECTURE.md | git apply --index
+git commit -C <c>
+```
+
+Skip commits that change nothing in those paths. Then check that each of these prints nothing:
+
+```bash
+git diff --stat dev test -- Stax ARCHITECTURE.md
+git ls-tree -r --name-only dev | grep -E '^(StaxTests/|TESTING.md)'
+git grep -c StaxTests dev -- Stax.xcodeproj
+```
+
+If a commit on `test` also changes the project file for the app itself, ask the owner how to bring that part over.
+
+**From `dev` to `test`:** a normal `git merge dev` is correct.
+
 ## Engineering principles
 
 **Keep the existing structure.** New code follows the architecture, folder layout, naming and style already used here (MVVM-C, module factories, `Input`/`Output` view models, protocol-based injection). Read a similar feature first and copy its shape. Do not introduce a new pattern or reorganize code without the owner's agreement.
@@ -40,7 +75,7 @@ It covers everything in `Stax.xcodeproj` and similar configuration, including:
 
 **Fixing a bug**
 
-1. Write a test that reproduces it and see it fail. `TESTING.md` explains how.
+1. Write a test that reproduces it and see it fail. `TESTING.md` on the `test` branch explains how.
 2. Find the root cause, meaning why the wrong value or state appears, not only where it shows.
 3. Fix it there, in the existing code, with the smallest change that is correct.
 4. Do not work around it with a new file, a new layer or extra code on top. Create a file only when a genuinely new responsibility needs one.
@@ -108,7 +143,7 @@ xcodebuild build -project Stax.xcodeproj -scheme Stax \
 
 If `xcodebuild` reports that it needs Xcode, prefix the command with `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`.
 
-**Tests:** the `StaxTests` target exists only on the `test` branch: unit tests for `HomeVM`, and integration tests for `WorkoutSessionRepository`. `dev` has no test target.
+**Tests:** they exist only on the `test` branch, together with `TESTING.md`, which explains how to run and write them. See [Branches](#branches).
 
 ## Repository layout
 
