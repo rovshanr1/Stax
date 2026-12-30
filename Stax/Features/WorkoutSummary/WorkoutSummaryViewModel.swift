@@ -44,7 +44,7 @@ final class WorkoutSummaryViewModel {
     //Preference/External Services
     private var preferencesService: AppPreferencesServiceInterface
     private let healthKitService: HealthKitServiceInterface
-    private let syncService: FirebaseSyncServiceInterface
+    private let syncManager: SyncManagerInterface
     
     private var cancellables: Set<AnyCancellable> = []
     
@@ -53,10 +53,10 @@ final class WorkoutSummaryViewModel {
     init(workoutID: String,
          workoutRepository: WorkoutRepositoryProtocol,
          sessionService: SessionServiceProtocol,
+         syncManager: SyncManagerInterface,
          stats: WorkoutStats,
          preferancesService: AppPreferencesServiceInterface = AppPreferencesService(),
-         healthKitService: HealthKitServiceInterface = HealthKitService(),
-         syncService: FirebaseSyncServiceInterface = FirebaseSyncService()
+         healthKitService: HealthKitServiceInterface = HealthKitService()
     ) {
         self.workoutID = workoutID
         self.workoutRepository = workoutRepository
@@ -64,7 +64,7 @@ final class WorkoutSummaryViewModel {
         self.stats = stats
         self.preferencesService = preferancesService
         self.healthKitService = healthKitService
-        self.syncService = syncService
+        self.syncManager = syncManager
         
         let existingWorkout = workoutRepository.fetchWorkoutDetails(by: workoutID)
         self.workoutDate = existingWorkout?.date ?? Date()
@@ -177,7 +177,7 @@ final class WorkoutSummaryViewModel {
     
     private func syncToCloudIfPossible(workout: WorkoutDomainModel) async {
         do {
-            try await syncService.syncWorkoutToCloud(workout: workout)
+            try await syncManager.upload(workout)
         } catch {
             print("Firebase sync failed: \(error)")
             output.syncWarning.send("Workout saved locally, but cloud sync failed.")

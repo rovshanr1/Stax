@@ -16,22 +16,10 @@ final class SplashVMTests: XCTestCase {
         func seedExercise() async { onSeed?() }
     }
 
-    private final class SpySyncManager: SyncManagerInterface {
-        var result = SyncRestoreResult(restoredWorkouts: 0, skippedWorkouts: 0, missingExerciseDefinitions: 0)
-        var error: Error?
-        var restored: [[WorkoutDomainModel]] = []
-
-        func restoreWorkouts(_ cloudWorkouts: [WorkoutDomainModel]) throws -> SyncRestoreResult {
-            restored.append(cloudWorkouts)
-            if let error { throw error }
-            return result
-        }
-    }
-
     private var context: NSManagedObjectContext!
     private var workoutRepo: DataRepository<Workout>!
     private var cloud: MockFirebaseSyncService!
-    private var syncManager: SpySyncManager!
+    private var syncManager: MockSyncManager!
     private var seeder: SpySeeder!
     private var defaults: UserDefaults!
     private var suiteName: String!
@@ -41,7 +29,7 @@ final class SplashVMTests: XCTestCase {
         context = TestCoreData.makeContext()
         workoutRepo = DataRepository(context: context)
         cloud = MockFirebaseSyncService()
-        syncManager = SpySyncManager()
+        syncManager = MockSyncManager()
         seeder = SpySeeder()
         suiteName = "SplashVMTests-\(UUID().uuidString)"
         defaults = UserDefaults(suiteName: suiteName)
@@ -117,11 +105,11 @@ final class SplashVMTests: XCTestCase {
         XCTAssertFalse(isSeeded, "Undecodable documents")
 
         cloud.fetchResult = .success(CloudFetchResult(workouts: [], undecodableCount: 0))
-        syncManager.result = SyncRestoreResult(restoredWorkouts: 1, skippedWorkouts: 0, missingExerciseDefinitions: 1)
+        syncManager.restoreResult = SyncRestoreResult(restoredWorkouts: 1, skippedWorkouts: 0, missingExerciseDefinitions: 1)
         await runToCompletion()
         XCTAssertFalse(isSeeded, "Missing exercise definitions")
 
-        syncManager.error = TestError()
+        syncManager.restoreError = TestError()
         await runToCompletion()
         XCTAssertFalse(isSeeded, "Restore failed")
         XCTAssertEqual(syncManager.restored.count, 3)
@@ -142,5 +130,35 @@ final class SplashVMTests: XCTestCase {
         XCTAssertTrue(remaining.contains { $0.name == "Named" })
         XCTAssertTrue(remaining.contains { $0.duration == 600 })
         XCTAssertFalse(context.hasChanges)
+    }
+
+    //MARK: - Waiting uploads
+    /// Restoring first would overwrite local changes with the older cloud version
+    func test_start_uploadsWaitingWorkoutsBeforeRestoring() async {
+        var order: [String] = []
+        syncManager.onUploadPending = { order.append("upload") }
+        cloud.onFetch = { order.append("fetch") }
+
+        await runToCompletion()
+
+        XCTAssertEqual(order, ["upload", "fetch"])
+        XCTAssertTrue(isSeeded)
+    }
+
+    func test_start_uploadStillWaiting_doesNotRestoreOverLocalChanges() async {
+        syncManager.pendingCount = 1
+
+        await runToCompletion()
+
+        XCTAssertEqual(syncManager.log.calls, ["uploadPending"])
+        XCTAssertTrue(syncManager.restored.isEmpty)
+        XCTAssertFalse(isSeeded)
+    }
+
+    func test_start_alreadyRestored_stillRetriesUploads() async {
+        defaults.set(true, forKey: UserDefaultsKeys.isSeededFromFirebase)
+
+        await runToCompletion()
+        await waitUntil { self.syncManager.log.calls == ["uploadPending"] }
     }
 }

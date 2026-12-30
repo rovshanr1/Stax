@@ -14,7 +14,7 @@ final class WorkoutSummaryVMTests: XCTestCase {
     private var session: MockSessionService!
     private var preferences: MockPreferencesService!
     private var health: MockHealthKitService!
-    private var cloud: MockFirebaseSyncService!
+    private var syncManager: MockSyncManager!
     private var sut: WorkoutSummaryViewModel!
 
     private var cancellables = Set<AnyCancellable>()
@@ -27,7 +27,7 @@ final class WorkoutSummaryVMTests: XCTestCase {
         session = MockSessionService()
         preferences = MockPreferencesService()
         health = MockHealthKitService()
-        cloud = MockFirebaseSyncService()
+        syncManager = MockSyncManager()
         finishedCount = 0
         warnings = []
         makeSUT()
@@ -36,7 +36,7 @@ final class WorkoutSummaryVMTests: XCTestCase {
     override func tearDown() async throws {
         cancellables.removeAll()
         sut = nil
-        cloud = nil
+        syncManager = nil
         health = nil
         preferences = nil
         session = nil
@@ -50,10 +50,10 @@ final class WorkoutSummaryVMTests: XCTestCase {
             workoutID: "W1",
             workoutRepository: repository,
             sessionService: session,
+            syncManager: syncManager,
             stats: WorkoutStats(duration: 3600, volume: 1500, totalSets: 9, caloriesBurned: 360),
             preferancesService: preferences,
-            healthKitService: health,
-            syncService: cloud
+            healthKitService: health
         )
         sut.output.finished.sink { [weak self] in self?.finishedCount += 1 }.store(in: &cancellables)
         sut.output.syncWarning.sink { [weak self] in self?.warnings.append($0) }.store(in: &cancellables)
@@ -92,7 +92,7 @@ final class WorkoutSummaryVMTests: XCTestCase {
         XCTAssertEqual(repository.finalizeCalls.map(\.id), ["W1"])
         XCTAssertEqual(repository.finalizeCalls.first?.title, "Push Day")
         XCTAssertEqual(repository.finalizeCalls.first?.description, "Good")
-        XCTAssertEqual(cloud.syncedWorkouts.map(\.name), ["Push Day"])
+        XCTAssertEqual(syncManager.uploaded.map(\.name), ["Push Day"])
         XCTAssertTrue(health.savedDurations.isEmpty, "Apple Health sync is off")
         XCTAssertTrue(warnings.isEmpty)
     }
@@ -115,13 +115,13 @@ final class WorkoutSummaryVMTests: XCTestCase {
         sut.input.saveWorkout.send()
         await waitUntil { !self.warnings.isEmpty }
 
-        XCTAssertTrue(cloud.syncedWorkouts.isEmpty)
+        XCTAssertTrue(syncManager.uploaded.isEmpty)
         XCTAssertTrue(health.savedDurations.isEmpty)
         XCTAssertEqual(finishedCount, 0)
     }
 
     func test_save_cloudFailure_warnsButContinues() async {
-        cloud.syncError = TestError()
+        syncManager.uploadError = TestError()
         preferences.isHealthKitSyncEnabled = true
 
         sut.input.saveWorkout.send()
@@ -139,7 +139,7 @@ final class WorkoutSummaryVMTests: XCTestCase {
         await waitUntil { self.finishedCount == 1 }
 
         XCTAssertEqual(warnings.count, 1)
-        XCTAssertEqual(cloud.syncedWorkouts.count, 1)
+        XCTAssertEqual(syncManager.uploaded.count, 1)
     }
 
     /// Only the session knows whether to delete a new workout or restore an edited one

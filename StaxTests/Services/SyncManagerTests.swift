@@ -15,6 +15,9 @@ final class SyncManagerTests: XCTestCase {
     private var exerciseRepo: DataRepository<WorkoutExercise>!
     private var setRepo: DataRepository<WorkoutSet>!
     private var definitionRepo: DataRepository<Exercise>!
+    private var cloud: MockFirebaseSyncService!
+    private var defaults: UserDefaults!
+    private var suiteName: String!
     private var sut: SyncManager!
 
     override func setUp() async throws {
@@ -24,12 +27,23 @@ final class SyncManagerTests: XCTestCase {
         exerciseRepo = DataRepository(context: context)
         setRepo = DataRepository(context: context)
         definitionRepo = DataRepository(context: context)
-        sut = SyncManager(workoutRepo: workoutRepo, exerciseRepo: exerciseRepo,
-                          setRepo: setRepo, exercise: definitionRepo)
+        cloud = MockFirebaseSyncService()
+        suiteName = "SyncManagerTests-\(UUID().uuidString)"
+        defaults = UserDefaults(suiteName: suiteName)
+        sut = makeSUT()
+    }
+
+    private func makeSUT(uploadTimeout: TimeInterval = 5) -> SyncManager {
+        SyncManager(workoutRepo: workoutRepo, exerciseRepo: exerciseRepo,
+                    setRepo: setRepo, exercise: definitionRepo,
+                    firebaseSyncService: cloud, userDefaults: defaults, uploadTimeout: uploadTimeout)
     }
 
     override func tearDown() async throws {
         sut = nil
+        defaults.removePersistentDomain(forName: suiteName)
+        defaults = nil
+        cloud = nil
         definitionRepo = nil
         setRepo = nil
         exerciseRepo = nil
@@ -116,5 +130,71 @@ final class SyncManagerTests: XCTestCase {
 
         XCTAssertFalse(context.hasChanges)
         XCTAssertTrue(workoutRepo.fetch().isEmpty)
+    }
+
+    //MARK: - Upload
+    @discardableResult
+    private func saveLocally(_ name: String) throws -> WorkoutDomainModel {
+        let workout = Fixture.workout(name: name)
+        _ = try sut.restoreWorkouts([workout])
+        return workout
+    }
+
+    func test_upload_success_leavesNothingWaiting() async throws {
+        try await sut.upload(try saveLocally("Push"))
+
+        let waiting = await sut.uploadPendingWorkouts()
+
+        XCTAssertEqual(waiting, 0)
+        XCTAssertEqual(cloud.syncedWorkouts.map(\.name), ["Push"], "It must not be uploaded again")
+    }
+
+    func test_upload_failure_isRetriedAfterRelaunch() async throws {
+        let workout = try saveLocally("Push")
+        cloud.syncError = TestError()
+        do { try await sut.upload(workout); XCTFail("The failure must reach the caller") } catch {}
+        let waitingWhileFailing = await sut.uploadPendingWorkouts()
+        XCTAssertEqual(waitingWhileFailing, 1)
+
+        cloud.syncError = nil
+        sut = makeSUT()
+        let waiting = await sut.uploadPendingWorkouts()
+
+        XCTAssertEqual(waiting, 0)
+        XCTAssertEqual(cloud.syncedWorkouts.map(\.id), [workout.id, workout.id, workout.id])
+    }
+
+    func test_uploadPending_oneFailure_stillTriesTheOthers() async throws {
+        let first = try saveLocally("First"), second = try saveLocally("Second")
+        sut.markForUpload(workoutID: first.id)
+        sut.markForUpload(workoutID: second.id)
+        cloud.failingWorkoutIDs = [first.id]
+
+        let waiting = await sut.uploadPendingWorkouts()
+
+        XCTAssertEqual(waiting, 1)
+        XCTAssertEqual(cloud.syncedWorkouts.map(\.name), ["First", "Second"])
+    }
+
+    func test_uploadPending_deletedWorkout_isForgotten() async {
+        sut.markForUpload(workoutID: UUID().uuidString)
+
+        let waiting = await sut.uploadPendingWorkouts()
+
+        XCTAssertEqual(waiting, 0)
+        XCTAssertTrue(cloud.syncedWorkouts.isEmpty)
+    }
+
+    /// Firestore gives no answer while offline. Waiting once is enough to know that
+    func test_uploadPending_noAnswer_stopsAfterOneTimeout() async throws {
+        sut = makeSUT(uploadTimeout: 0.05)
+        cloud.syncDelay = 1
+        sut.markForUpload(workoutID: try saveLocally("First").id)
+        sut.markForUpload(workoutID: try saveLocally("Second").id)
+
+        let waiting = await sut.uploadPendingWorkouts()
+
+        XCTAssertEqual(waiting, 2)
+        XCTAssertEqual(cloud.syncedWorkouts.count, 1)
     }
 }

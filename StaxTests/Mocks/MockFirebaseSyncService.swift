@@ -9,6 +9,8 @@ import Foundation
 @MainActor
 final class MockFirebaseSyncService: FirebaseSyncServiceInterface {
     var syncError: Error?
+    var failingWorkoutIDs: Set<String> = []
+    var syncDelay: TimeInterval = 0
     var fetchResult: Result<CloudFetchResult, Error> = .success(CloudFetchResult(workouts: [], undecodableCount: 0))
     var fetchDelay: TimeInterval = 0
     var onFetch: (() -> Void)?
@@ -21,7 +23,11 @@ final class MockFirebaseSyncService: FirebaseSyncServiceInterface {
 
     func syncWorkoutToCloud(workout: WorkoutDomainModel) async throws {
         syncedWorkouts.append(workout)
+        if syncDelay > 0 {
+            try await Task.sleep(for: .seconds(syncDelay))
+        }
         if let syncError { throw syncError }
+        if failingWorkoutIDs.contains(workout.id) { throw TestError() }
     }
 
     func deleteWorkoutFromCloud(workoutId: String) async throws {

@@ -18,6 +18,8 @@ final class WorkoutSessionRepositoryTests: XCTestCase {
     private var exerciseRepo: DataRepository<WorkoutExercise>!
     private var setRepo: DataRepository<WorkoutSet>!
     private var workoutRepo: DataRepository<Workout>!
+    private var defaults: UserDefaults!
+    private var suiteName: String!
     private var sut: WorkoutSessionRepository!
 
     private var cancellables = Set<AnyCancellable>()
@@ -36,6 +38,9 @@ final class WorkoutSessionRepositoryTests: XCTestCase {
         setRepo = DataRepository(context: context)
         workoutRepo = DataRepository(context: context)
 
+        suiteName = "WorkoutSessionRepositoryTests-\(UUID().uuidString)"
+        defaults = UserDefaults(suiteName: suiteName)
+
         sut = WorkoutSessionRepository(baseExerciseRepo: baseRepo,
                                        exerciseRepo: exerciseRepo,
                                        workoutSets: setRepo,
@@ -43,7 +48,9 @@ final class WorkoutSessionRepositoryTests: XCTestCase {
                                        syncManager: SyncManager(workoutRepo: workoutRepo,
                                                                 exerciseRepo: exerciseRepo,
                                                                 setRepo: setRepo,
-                                                                exercise: baseRepo))
+                                                                exercise: baseRepo,
+                                                                firebaseSyncService: MockFirebaseSyncService(),
+                                                                userDefaults: defaults))
 
         sut.exercisesPublisher
             .sink { [weak self] in self?.exercises = $0 }
@@ -57,6 +64,8 @@ final class WorkoutSessionRepositoryTests: XCTestCase {
     override func tearDown() async throws {
         cancellables.removeAll()
         sut = nil
+        defaults.removePersistentDomain(forName: suiteName)
+        defaults = nil
         workoutRepo = nil
         setRepo = nil
         exerciseRepo = nil
@@ -93,6 +102,15 @@ final class WorkoutSessionRepositoryTests: XCTestCase {
         XCTAssertEqual(exercises[0].workoutSets.count, 2)
         XCTAssertEqual(stats.sets, 1)
         XCTAssertEqual(stats.volume, 640)   // 80 * 8
+    }
+
+    /// The user may leave the summary screen without saving, and the workout must still reach the cloud
+    func test_finish_marksWorkoutForUpload() {
+        let id = startSession()
+
+        sut.finishWorkout(duration: 600)
+
+        XCTAssertEqual(defaults.stringArray(forKey: UserDefaultsKeys.workoutsPendingUpload), [id])
     }
 
     func test_cancel_newWorkout_deletesDraftAndResetsState() async {

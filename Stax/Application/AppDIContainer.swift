@@ -76,7 +76,8 @@ final class AppDIContainer: AppDependencies{
         return SyncManager(workoutRepo: workoutRepo,
                            exerciseRepo: exerciseRepo,
                            setRepo: setRepo,
-                           exercise: exerciseDefRepo
+                           exercise: exerciseDefRepo,
+                           firebaseSyncService: sharedFirebaseService
         )
     }()
     

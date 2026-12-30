@@ -14,6 +14,7 @@ final class SettingsVMTests: XCTestCase {
     private var health: MockHealthKitService!
     private var preferences: MockPreferencesService!
     private var wipe: MockUserDataWipeService!
+    private var syncManager: MockSyncManager!
     private var userManager: UserManager!
     private var log: CallLog!
     private var sut: SettingsVM!
@@ -26,13 +27,16 @@ final class SettingsVMTests: XCTestCase {
         health = MockHealthKitService()
         preferences = MockPreferencesService()
         wipe = MockUserDataWipeService()
+        syncManager = MockSyncManager()
+        syncManager.log = log
         auth.log = log
         wipe.log = log
         userManager = UserManager()
         userManager.updateUser(UserModel(id: "U", name: "Name", email: "a@b.co"))
-        sut = SettingsVM(userService: MockUserService(), userManager: userManager, healthKitManager: health,
+        sut = SettingsVM(userService: MockUserService(), userManager: userManager, syncManager: syncManager, healthKitManager: health,
                          preferancesService: preferences, authService: auth, wipeService: wipe)
         sut.output.logoutCompleted.sink { [log] in log?.add("completed") }.store(in: &cancellables)
+        sut.output.unsyncedWorkoutsFound.sink { [log] in log?.add("unsynced \($0)") }.store(in: &cancellables)
         sut.output.errorMessage.sink { [log] in log?.add("error \($0)") }.store(in: &cancellables)
     }
 
@@ -40,6 +44,7 @@ final class SettingsVMTests: XCTestCase {
         cancellables.removeAll()
         sut = nil
         userManager = nil
+        syncManager = nil
         wipe = nil
         preferences = nil
         health = nil
@@ -72,21 +77,61 @@ final class SettingsVMTests: XCTestCase {
         XCTAssertEqual(events, [.editProfile, .editAccount])
     }
 
-    func test_logout_wipesDataSignsOutAndClearsUser() async {
+    func test_logout_uploadsWaitingWorkoutsBeforeWiping() async {
         sut.input.logoutTapped.send()
         await waitUntil { self.log.calls.contains("completed") && !self.sut.output.isLoading.value }
 
-        XCTAssertEqual(log.calls, ["wipeLocal", "signOut", "completed"])
+        XCTAssertEqual(log.calls, ["uploadPending", "wipeLocal", "signOut", "completed"])
         XCTAssertNil(userManager.currentUser)
+    }
+
+    func test_logout_unsyncedWorkouts_asksInsteadOfWiping() async {
+        syncManager.pendingCount = 2
+
+        sut.input.logoutTapped.send()
+        await waitUntil { !self.sut.output.isLoading.value }
+
+        XCTAssertEqual(log.calls, ["uploadPending", "unsynced 2"])
+        XCTAssertNotNil(userManager.currentUser)
+    }
+
+    func test_logout_confirmedWithoutUpload_wipesAndSignsOut() async {
+        syncManager.pendingCount = 2
+
+        sut.input.logoutWithoutUploadConfirmed.send()
+        await waitUntil { self.log.calls.contains("completed") }
+
+        XCTAssertEqual(log.calls, ["wipeLocal", "signOut", "completed"])
+    }
+
+    func test_logout_tappedTwice_runsOnce() async {
+        sut.input.logoutTapped.send()
+        sut.input.logoutTapped.send()
+        await waitUntil { self.log.calls.contains("completed") && !self.sut.output.isLoading.value }
+
+        XCTAssertEqual(log.calls.filter { $0 == "wipeLocal" }.count, 1)
+    }
+
+    /// The screen disappears on completion, so a later value could never hide the loading overlay
+    func test_logout_stopsLoadingBeforeCompleting() async {
+        var isLoadingAtCompletion: Bool?
+        sut.output.logoutCompleted
+            .sink { [weak self] in isLoadingAtCompletion = self?.sut.output.isLoading.value }
+            .store(in: &cancellables)
+
+        sut.input.logoutTapped.send()
+        await waitUntil { isLoadingAtCompletion != nil }
+
+        XCTAssertEqual(isLoadingAtCompletion, false)
     }
 
     func test_logout_wipeFailure_keepsUserSignedIn() async {
         wipe.wipeError = TestError()
 
         sut.input.logoutTapped.send()
-        await waitUntil { self.log.calls.count == 2 && !self.sut.output.isLoading.value }
+        await waitUntil { self.log.calls.count == 3 && !self.sut.output.isLoading.value }
 
-        XCTAssertEqual(log.calls, ["wipeLocal", "error Test error"])
+        XCTAssertEqual(log.calls, ["uploadPending", "wipeLocal", "error Test error"])
         XCTAssertNotNil(userManager.currentUser)
     }
 
