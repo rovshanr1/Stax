@@ -12,6 +12,7 @@ enum HomeEvent{
     case presentWorkoutDetails(id: String)
     case startEmptyWorkout
     case editWorkout(id: String)
+    case presentTemplateEditor(WorkoutTemplateDomainModel)
 }
 
 
@@ -51,6 +52,8 @@ final class HomeCoordinator: Coordinator{
             handleWorkoutSession(for: nil)
         case .editWorkout(id: let id):
             handleWorkoutSession(for: id)
+        case .presentTemplateEditor(let template):
+            showTemplateEditor(for: template)
         }
     }
     
@@ -79,6 +82,19 @@ final class HomeCoordinator: Coordinator{
         workoutDetailCoordinator.finishDelegate = self
         childCoordinators.append(workoutDetailCoordinator)
         workoutDetailCoordinator.start()
+    }
+    
+    private func showTemplateEditor(for template: WorkoutTemplateDomainModel) {
+        let modalNav = UINavigationController()
+        modalNav.modalPresentationStyle = .fullScreen
+        
+        let editorCoordinator = factory.makeTemplateEditorCoordinator(navigationController: modalNav, template: template)
+        editorCoordinator.finishDelegate = self
+        
+        childCoordinators.append(editorCoordinator)
+        editorCoordinator.start()
+        
+        navigationController.present(modalNav, animated: true)
     }
 }
 

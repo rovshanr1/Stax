@@ -14,6 +14,7 @@ enum ProfileEvent{
     case presentEditProfile
     case profilePhotoTapped
     case editWorkout(id: String)
+    case presentTemplateEditor(WorkoutTemplateDomainModel)
 }
 
 final class ProfileCoordinator: Coordinator{
@@ -55,6 +56,8 @@ final class ProfileCoordinator: Coordinator{
             handleEditProfile()
         case .editWorkout(id: let id):
             handleEditWorkout(for: id)
+        case .presentTemplateEditor(let template):
+            showTemplateEditor(for: template)
         }
     }
     
@@ -103,7 +106,19 @@ final class ProfileCoordinator: Coordinator{
         childCoordinators.append(settingsCoordinator)
         settingsCoordinator.start()
     }
-  
+    
+    private func showTemplateEditor(for template: WorkoutTemplateDomainModel) {
+        let modalNav = UINavigationController()
+        modalNav.modalPresentationStyle = .fullScreen
+        
+        let editorCoordinator = factory.makeTemplateEditorCoordinator(navigationController: modalNav, template: template)
+        editorCoordinator.finishDelegate = self
+        
+        childCoordinators.append(editorCoordinator)
+        editorCoordinator.start()
+        
+        navigationController.present(modalNav, animated: true)
+    }
 }
 
 extension ProfileCoordinator: CoordinatorFinishDelegate, SettingsCoordinatorDelegate {

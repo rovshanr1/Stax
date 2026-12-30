@@ -12,18 +12,20 @@ class WorkoutMenuViewController: UIViewController {
     enum Action{
         case edit
         case share
+        case saveAsTemplate
         case delete
     }
     
     //ContentView
     private let editActionView = CustomSheetButton()
     private let shareActionView = CustomSheetButton()
+    private let templateActionView = CustomSheetButton()
     private let deleteActionView = CustomSheetButton()
 
     var onActionSelected: ((Action) -> Void)?
     
     private lazy var stackView: UIStackView = {
-        let stackView = UIStackView(arrangedSubviews: [editActionView, shareActionView, deleteActionView])
+        let stackView = UIStackView(arrangedSubviews: [editActionView, shareActionView, templateActionView, deleteActionView])
         stackView.axis = .vertical
         stackView.distribution = .fillEqually
         stackView.spacing = 0.5
@@ -56,6 +58,7 @@ class WorkoutMenuViewController: UIViewController {
         
         editActionView.configButton(title: "Edit Workout", iconName: "pencil", textColor: .label)
         shareActionView.configButton(title: "Share Workout", iconName: "square.and.arrow.up", textColor: .label)
+        templateActionView.configButton(title: "Save as Template", iconName: "list.bullet.clipboard", textColor: .label)
         deleteActionView.configButton(title: "Delete Workout", iconName: "trash", textColor: .systemRed)
     }
     
@@ -68,6 +71,11 @@ class WorkoutMenuViewController: UIViewController {
         shareActionView.buttonTapped = {[weak self] in
             guard let self else {return}
             self.onActionSelected?(.share)
+        }
+        
+        templateActionView.buttonTapped = {[weak self] in
+            guard let self else {return}
+            self.onActionSelected?(.saveAsTemplate)
         }
         
         deleteActionView.buttonTapped = {[weak self] in

@@ -133,6 +133,13 @@ class HomeVC: UIViewController {
             }
             .store(in: &cancellables)
         
+        vm.output.showTemplateEditor
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] template in
+                self?.didSendEventClosure?(.presentTemplateEditor(template))
+            }
+            .store(in: &cancellables)
+        
         vm.output.showShareSheet
             .receive(on: DispatchQueue.main)
             .sink { [weak self] text in
@@ -150,7 +157,7 @@ class HomeVC: UIViewController {
         sheetNav.modalPresentationStyle = .pageSheet
         
         if let sheet = sheetNav.sheetPresentationController{
-            sheet.detents = [.custom(resolver: { _ in 190})]
+            sheet.detents = [.custom(resolver: { _ in 247})]
             sheet.prefersGrabberVisible = true
         }
         
@@ -163,6 +170,8 @@ class HomeVC: UIViewController {
                     self.didSendEventClosure?(.editWorkout(id: id))
                 case .share:
                     self.vm.input.shareWorkout.send(id)
+                case .saveAsTemplate:
+                    self.vm.input.saveAsTemplate.send(id)
                 case .delete:
                     self.vm.input.deleteWorkout.send(id)
                 }

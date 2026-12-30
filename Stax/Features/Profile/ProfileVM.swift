@@ -15,6 +15,7 @@ final class ProfileVM{
         let viewDidLoad: PassthroughSubject<Void, Never>
         let logoutTapped: PassthroughSubject<Void, Never>
         let shareWorkout: PassthroughSubject<String, Never>
+        let saveAsTemplate: PassthroughSubject<String, Never>
         let deleteWorkout: PassthroughSubject<String, Never>
     }
     
@@ -28,6 +29,7 @@ final class ProfileVM{
         let errorMessage: PassthroughSubject<String, Never>
         let isLoading: CurrentValueSubject<Bool, Never>
         let showShareSheet: PassthroughSubject<String, Never>
+        let showTemplateEditor: PassthroughSubject<WorkoutTemplateDomainModel, Never>
     }
     
     //MARK: - Properties
@@ -68,6 +70,7 @@ final class ProfileVM{
         self.input = .init( viewDidLoad: .init(),
                             logoutTapped: .init(),
                             shareWorkout: .init(),
+                            saveAsTemplate: .init(),
                             deleteWorkout: .init()
         )
         
@@ -78,7 +81,8 @@ final class ProfileVM{
                              logoutCompleted: .init(),
                              errorMessage: .init(),
                              isLoading: .init(false),
-                             showShareSheet: .init()
+                             showShareSheet: .init(),
+                             showTemplateEditor: .init()
         )
         
         transform()
@@ -130,6 +134,12 @@ final class ProfileVM{
                 let shareText = self.shareService.generateShareText(from: workoutDomain)
                 
                 self.output.showShareSheet.send(shareText)
+            }
+            .store(in: &cancellables)
+        input.saveAsTemplate
+            .sink { [weak self] id in
+                guard let self, let workout = workoutRepo.getWorkout(by: id) else { return }
+                output.showTemplateEditor.send(WorkoutTemplateDomainModel(workout: workout))
             }
             .store(in: &cancellables)
         

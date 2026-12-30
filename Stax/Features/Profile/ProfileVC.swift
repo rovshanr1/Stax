@@ -140,7 +140,7 @@ class ProfileVC: UIViewController {
         sheetNav.modalPresentationStyle = .pageSheet
         
         if let sheet = sheetNav.sheetPresentationController{
-            sheet.detents = [.custom(resolver: { _ in 190})]
+            sheet.detents = [.custom(resolver: { _ in 247})]
             sheet.prefersGrabberVisible = true
         }
         
@@ -153,6 +153,8 @@ class ProfileVC: UIViewController {
                     self.didSendEventClosure?(.editWorkout(id: id))
                 case .share:
                     self.viewModel.input.shareWorkout.send(id)
+                case .saveAsTemplate:
+                    self.viewModel.input.saveAsTemplate.send(id)
                 case .delete:
                     self.viewModel.input.deleteWorkout.send(id)
                 }
@@ -223,6 +225,13 @@ class ProfileVC: UIViewController {
                     snapshot.reloadItems([itemToReload])
                     self.dataSource.apply(snapshot, animatingDifferences: false)
                 }
+            }
+            .store(in: &cancellables)
+        
+        viewModel.output.showTemplateEditor
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] template in
+                self?.didSendEventClosure?(.presentTemplateEditor(template))
             }
             .store(in: &cancellables)
         

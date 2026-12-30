@@ -214,7 +214,7 @@ Editing reopens the session screen with an existing workout ID, and the timer co
 - **Detail** shows the summary, the muscle split (share of completed sets per muscle) and the sets.
 - **Profile** shows user info, all-time totals, the five latest workouts, and a chart of volume, duration or sets over a week, a month or three months.
 - **Workout** tab starts an empty workout and lists the templates. Tapping one opens a preview (`TemplateDetail`) with **Start Workout**, edit and delete, which removes the local and the cloud copy. **+** creates a template.
-- **Template editor** (`TemplateEditor`) creates and edits: name, exercises, their order, set counts and rest times. It works on a draft, so nothing is stored before **Save**, which also marks the template for upload.
+- **Template editor** (`TemplateEditor`) creates and edits: name, exercises, their order, set counts and rest times. It works on a draft, so nothing is stored before **Save**, which also marks the template for upload. **Save as Template** in the workout menu on Home and Profile opens it prefilled with the completed sets of that workout.
 
 ### Account
 

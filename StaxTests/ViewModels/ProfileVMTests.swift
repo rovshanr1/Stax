@@ -65,6 +65,17 @@ final class ProfileVMTests: XCTestCase {
         XCTAssertFalse(sut.output.isLoading.value)
     }
 
+    func test_profile_saveAsTemplate_opensEditorWithTheWorkout() {
+        workouts.stubbedWorkoutToReturn = Fixture.workout(name: "Leg Day")
+        let sut = makeProfile()
+        var names: [String] = []
+        sut.output.showTemplateEditor.sink { names.append($0.name) }.store(in: &cancellables)
+
+        sut.input.saveAsTemplate.send("W")
+
+        XCTAssertEqual(names, ["Leg Day"])
+    }
+
     func test_profile_loadFailure_showsError() async {
         let sut = makeProfile()
         var errors: [String] = []

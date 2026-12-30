@@ -15,6 +15,7 @@ protocol ProfileCoordinatorFactory{
     func makeEditProfileCoordinator(navigationController: UINavigationController) -> EditProfileCoordinator
     func makeWorkoutDetailCoordinator(navigationController: UINavigationController, workoutID: String) -> WorkoutDetailCoordinator
     func makeWorkoutSessionCoordinator(navigationController: UINavigationController, workoutID: String) -> WorkoutSessionCoordinator
+    func makeTemplateEditorCoordinator(navigationController: UINavigationController, template: WorkoutTemplateDomainModel) -> TemplateEditorCoordinator
 }
 
 struct DefaultProfileModuleFactory: ProfileCoordinatorFactory {
@@ -50,5 +51,8 @@ struct DefaultProfileModuleFactory: ProfileCoordinatorFactory {
         return WorkoutSessionCoordinator(navigationController, factory: factory, workoutId: workoutID)
     }
     
-    
+    func makeTemplateEditorCoordinator(navigationController: UINavigationController, template: WorkoutTemplateDomainModel) -> TemplateEditorCoordinator {
+        let factory = DefaultTemplateEditorFactory(dependency: dependency)
+        return TemplateEditorCoordinator(navigationController: navigationController, factory: factory, template: template)
+    }
 }
