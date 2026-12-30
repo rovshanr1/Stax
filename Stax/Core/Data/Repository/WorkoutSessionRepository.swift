@@ -51,6 +51,7 @@ final class WorkoutSessionRepository: SessionServiceProtocol{
     private let workoutSets: DataRepository<WorkoutSet>
     private let workoutRepo: DataRepository<Workout>
     private let syncManager: SyncManagerInterface
+    private let userDefaults: UserDefaults
     
     //State
     private var currentWorkout: Workout?
@@ -66,12 +67,14 @@ final class WorkoutSessionRepository: SessionServiceProtocol{
          exerciseRepo: DataRepository<WorkoutExercise>,
          workoutSets: DataRepository<WorkoutSet>,
          workoutRepo: DataRepository<Workout>,
-         syncManager: SyncManagerInterface) {
+         syncManager: SyncManagerInterface,
+         userDefaults: UserDefaults = .standard) {
         self.baseExerciseRepo = baseExerciseRepo
         self.exerciseRepo = exerciseRepo
         self.workoutSets = workoutSets
         self.workoutRepo = workoutRepo
         self.syncManager = syncManager
+        self.userDefaults = userDefaults
     }
     
     //MARK: - Session
@@ -82,7 +85,7 @@ final class WorkoutSessionRepository: SessionServiceProtocol{
         
         if let id = workoutID, let existingWorkout = workoutRepo.fetch(by: id) {
             self.currentWorkout = existingWorkout
-            self.originalWorkout = existingWorkout.toDomain()
+            setOriginalWorkout(existingWorkout.toDomain())
             
             for case let workoutExercise as WorkoutExercise in existingWorkout.workoutExercises ?? [] {
                 guard let baseExercise = workoutExercise.exercise else { continue }
@@ -95,7 +98,7 @@ final class WorkoutSessionRepository: SessionServiceProtocol{
             return (id, saveDuration)
         }
         
-        self.originalWorkout = nil
+        setOriginalWorkout(nil)
         
         let newWorkout = workoutRepo.create()
         newWorkout.id = UUID()
@@ -137,6 +140,8 @@ final class WorkoutSessionRepository: SessionServiceProtocol{
         if let currentWorkoutID {
             syncManager.markForUpload(workoutID: currentWorkoutID)
         }
+        // From here on closing the app keeps the changes. Discard still uses the copy in memory
+        userDefaults.removeObject(forKey: UserDefaultsKeys.workoutBeforeEditing)
         
         workoutRepo.save()
             .sink { completion  in
@@ -146,6 +151,13 @@ final class WorkoutSessionRepository: SessionServiceProtocol{
             } receiveValue: { _ in }
             .store(in: &cancellables)
         
+    }
+    
+    /// Also stored on disk, so that SplashVM can undo an edit if the app is closed in the middle of it
+    private func setOriginalWorkout(_ workout: WorkoutDomainModel?) {
+        originalWorkout = workout
+        userDefaults.set(workout.flatMap { try? JSONEncoder().encode($0) },
+                         forKey: UserDefaultsKeys.workoutBeforeEditing)
     }
     
     /// Session changes are saved as they are made, so leaving an edit has to write the original back
@@ -159,7 +171,7 @@ final class WorkoutSessionRepository: SessionServiceProtocol{
     
     private func resetState(){
         currentWorkout = nil
-        originalWorkout = nil
+        setOriginalWorkout(nil)
         cachedPreviousSets.removeAll()
         exercisesSubject.send([])
         sessionStatsSubject.send((volume: 0, sets: 0))
