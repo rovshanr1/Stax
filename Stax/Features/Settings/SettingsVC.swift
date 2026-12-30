@@ -108,6 +108,14 @@ class SettingsVC: UIViewController {
             }
             .store(in: &cancellables)
         
+        vm.output.errorMessage
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] message in
+                guard let self else { return }
+                AlertManager.showErrorAlert(on: self, message: message)
+            }
+            .store(in: &cancellables)
+        
         vm.output.unsyncedWorkoutsFound
             .receive(on: DispatchQueue.main)
             .sink { [weak self] count in

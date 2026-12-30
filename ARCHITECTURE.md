@@ -219,7 +219,6 @@ Found by reading the code on 2026-12-29 unless marked otherwise. Confirm each on
 
 **Behaviour**
 
-- Turning Apple Health on in Settings never stores the preference, so the switch goes back to off. The switch on the summary screen works.
 - Saving offline keeps the summary screen open for up to 8 seconds, until the upload times out.
 - Changing the email updates Firestore immediately, before the user confirms through the verification link.
 - Editing an existing workout shows "-" for previous values, except for exercises added or replaced during the edit.
