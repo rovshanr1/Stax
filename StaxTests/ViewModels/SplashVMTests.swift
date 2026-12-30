@@ -161,4 +161,34 @@ final class SplashVMTests: XCTestCase {
         await runToCompletion()
         await waitUntil { self.syncManager.log.calls == ["uploadPending"] }
     }
+
+    //MARK: - Interrupted edit
+    private func storeInterruptedEdit() throws -> WorkoutDomainModel {
+        let original = Fixture.workout(name: "Before")
+        defaults.set(try JSONEncoder().encode(original), forKey: UserDefaultsKeys.workoutBeforeEditing)
+        defaults.set(true, forKey: UserDefaultsKeys.isSeededFromFirebase)
+        return original
+    }
+
+    func test_start_interruptedEdit_isRolledBackAfterSeeding() async throws {
+        let original = try storeInterruptedEdit()
+        var restoredAtSeeding: Int?
+        seeder.onSeed = { restoredAtSeeding = self.syncManager.restored.count }
+
+        await runToCompletion()
+
+        XCTAssertEqual(restoredAtSeeding, 0, "Restored sets link to the seeded catalogue")
+        XCTAssertEqual(syncManager.restored, [[original]])
+        XCTAssertNil(defaults.data(forKey: UserDefaultsKeys.workoutBeforeEditing))
+    }
+
+    func test_start_interruptedEdit_restoreFailure_isRetriedNextLaunch() async throws {
+        _ = try storeInterruptedEdit()
+        syncManager.restoreError = TestError()
+
+        await runToCompletion()
+
+        XCTAssertEqual(syncManager.restored.count, 1)
+        XCTAssertNotNil(defaults.data(forKey: UserDefaultsKeys.workoutBeforeEditing))
+    }
 }

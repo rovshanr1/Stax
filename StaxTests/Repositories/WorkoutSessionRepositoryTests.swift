@@ -50,7 +50,8 @@ final class WorkoutSessionRepositoryTests: XCTestCase {
                                                                 setRepo: setRepo,
                                                                 exercise: baseRepo,
                                                                 firebaseSyncService: MockFirebaseSyncService(),
-                                                                userDefaults: defaults))
+                                                                userDefaults: defaults),
+                                       userDefaults: defaults)
 
         sut.exercisesPublisher
             .sink { [weak self] in self?.exercises = $0 }
@@ -169,6 +170,29 @@ final class WorkoutSessionRepositoryTests: XCTestCase {
         XCTAssertEqual(setRepo.fetch().count, 2, "No orphaned sets")
         XCTAssertFalse(context.hasChanges, "The restored workout must be saved")
         XCTAssertNil(sut.currentWorkoutID)
+    }
+
+    /// Changes are saved as they are made, so the original must survive the app being closed mid-edit
+    func test_editMode_keepsOriginalOnDiskUntilTheEditEnds() throws {
+        let bench = makeBaseExercise(name: "Bench Press")
+        let savedID = seedWorkout(base: bench, sets: [(80, 8, true)]).id!.uuidString
+        let original = workoutRepo.fetch(by: savedID)!.toDomain()
+
+        for endEdit in [{ self.sut.cancelWorkoutSession() }, { self.sut.finishWorkout(duration: 600) }] {
+            _ = sut.setupSession(workoutID: savedID)
+            let data = try XCTUnwrap(defaults.data(forKey: UserDefaultsKeys.workoutBeforeEditing))
+            XCTAssertEqual(try JSONDecoder().decode(WorkoutDomainModel.self, from: data), original)
+
+            endEdit()
+
+            XCTAssertNil(defaults.data(forKey: UserDefaultsKeys.workoutBeforeEditing))
+        }
+    }
+
+    func test_newWorkout_storesNoOriginal() {
+        startSession()
+
+        XCTAssertNil(defaults.data(forKey: UserDefaultsKeys.workoutBeforeEditing))
     }
 
     func test_cancel_newWorkoutAfterFinish_deletesIt() async {

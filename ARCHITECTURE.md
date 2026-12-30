@@ -154,6 +154,7 @@ Workout documents are produced directly by `Codable`. Renaming or removing a fie
 | `isSeededFromFirebase` | Cloud restore finished; skip it on later launches |
 | `healthKitEnabled` | Apple Health sync preference |
 | `workoutsPendingUpload` | IDs of finished workouts whose current version is not in the cloud yet |
+| `workoutBeforeEditing` | Original of the workout being edited, as JSON |
 | `isAccountDeletionPending` | Set while an account is being deleted |
 
 ## Main flows
@@ -164,9 +165,10 @@ Workout documents are produced directly by `Codable`. Renaming or removing a fie
 2. A signed-in user goes to the splash screen; anyone else goes to authentication, then to the splash screen.
 3. `SplashVM` runs in this order:
    1. Seed the exercise catalogue. This must come first, because restored workouts link to it.
-   2. Delete abandoned workouts (no name and zero duration), left behind if the app was closed mid-session.
-   3. Upload waiting workouts (see [Uploads](#uploads)). If `isSeededFromFirebase` is true, this runs in the background and launch continues.
-   4. If it is false, fetch cloud workouts with an 8-second timeout and restore them. This is skipped while uploads are still waiting, because restoring would overwrite newer local changes.
+   2. Undo an edit that was interrupted by closing the app.
+   3. Delete abandoned workouts (no name and zero duration), left behind if the app was closed mid-session.
+   4. Upload waiting workouts (see [Uploads](#uploads)). If `isSeededFromFirebase` is true, this runs in the background and launch continues.
+   5. If it is false, fetch cloud workouts with an 8-second timeout and restore them. This is skipped while uploads are still waiting, because restoring would overwrite newer local changes.
 4. The main tabs appear when both the animation and this work are finished.
 
 A failed or timed-out restore does not block launch; it is retried next time. `SyncManager.restoreWorkouts` saves once and rolls back on error. The flag is set only if every document decoded and every exercise definition was found.
@@ -191,7 +193,7 @@ Both timers calculate from dates rather than counting ticks, so they stay correc
 
 Editing reopens the session screen with an existing workout ID, and the timer continues from the saved duration. Previous values come from the last workout before the edited one. Changes apply directly to the stored workout as they are made.
 
-`WorkoutSessionRepository` keeps the original in memory while editing. **Cancel** on the session screen and **Discard** on the summary screen both call `cancelWorkoutSession()`: a new workout is deleted, an edited one is written back to its original state.
+`WorkoutSessionRepository` keeps the original in memory while editing, and on disk until **Finish**, so an edit interrupted by closing the app is undone on the next launch. **Cancel** on the session screen and **Discard** on the summary screen both call `cancelWorkoutSession()`: a new workout is deleted, an edited one is written back to its original state.
 
 ### History, detail and profile
 
@@ -214,7 +216,6 @@ Found by reading the code on 2026-12-29 unless marked otherwise. Confirm each on
 
 **Data loss or wrong data**
 
-- If the app is terminated during an edit, the changes made so far stay, because the original is held only in memory.
 - Uploads that failed before retrying was added are not marked as waiting, so logout does not warn about them. Saving such a workout again uploads it.
 - Leaving the app on the summary screen keeps the workout as "Unknown Workout". It is uploaded on a later launch.
 - Apple Health entries written before the workout ID was added to them have the wrong time and are not replaced when that workout is edited.

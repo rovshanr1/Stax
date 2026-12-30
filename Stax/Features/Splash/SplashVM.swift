@@ -48,9 +48,23 @@ final class SplashVM{
     
     private func initialize() async {
         await dataSeeder.seedExercise()
+        undoInterruptedEdit()
         cleanAbandonedWorkouts()
         await syncWithCloud()
         output.syncCompleted.send(true)
+    }
+    
+    /// Session changes are saved as they are made, so an edit that was never finished has to be undone
+    private func undoInterruptedEdit() {
+        guard let data = userDefaults.data(forKey: UserDefaultsKeys.workoutBeforeEditing) else { return }
+        
+        do {
+            let original = try JSONDecoder().decode(WorkoutDomainModel.self, from: data)
+            _ = try syncManager.restoreWorkouts([original])
+            userDefaults.removeObject(forKey: UserDefaultsKeys.workoutBeforeEditing)
+        } catch {
+            print("SplashVM: undoing the interrupted edit failed, will retry next launch: \(error)")
+        }
     }
     
     private func cleanAbandonedWorkouts() {

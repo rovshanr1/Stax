@@ -2,7 +2,7 @@
 
 Start here before running, writing or reviewing tests. It records how the tests work, what has already been checked, and what to do next, so that nobody has to repeat the analysis. [`ARCHITECTURE.md`](ARCHITECTURE.md) describes the app itself, and [`CLAUDE.md`](CLAUDE.md) holds the rules for working on it.
 
-**Status on 2026-12-30:** 176 tests, all passing, on the `test` branch.
+**Status on 2026-12-30:** 180 tests, all passing, on the `test` branch.
 
 ## Read this first
 
@@ -128,6 +128,7 @@ Do not investigate these again.
   - Turning Apple Health on in Settings was never stored.
   - Changing the email replaced the stored address before the user confirmed the new one.
   - Editing a workout showed "-" instead of previous values.
+  - Closing the app in the middle of an edit kept the unfinished changes.
 - **Restored:** the 7 mapper tests, which commit `907a255` had deleted without mentioning it.
 - **Merged `dev` into `test`:** app code was taken from `dev`, because every app change on `test` already existed there in the same or a newer form.
 
