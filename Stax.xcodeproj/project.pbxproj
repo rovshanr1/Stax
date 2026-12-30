@@ -198,7 +198,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Stax/Info.plist;
 				INFOPLIST_KEY_LSApplicationCategoryType = "";
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "Stax reads your age, height, and weight to calculate calories burned and provide accurate workout insights.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Stax does not read your health data. It only saves the workouts you log.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Stax writes your workouts and burned calories to Apple Health to keep your Activity Rings and fitness data up to date.";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
@@ -239,7 +239,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Stax/Info.plist;
 				INFOPLIST_KEY_LSApplicationCategoryType = "";
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "Stax reads your age, height, and weight to calculate calories burned and provide accurate workout insights.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Stax does not read your health data. It only saves the workouts you log.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Stax writes your workouts and burned calories to Apple Health to keep your Activity Rings and fitness data up to date.";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
