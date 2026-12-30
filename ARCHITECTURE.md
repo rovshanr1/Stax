@@ -230,6 +230,5 @@ Found by reading the code on 2026-12-29 unless marked otherwise. Confirm each on
 - `DataSeeder` accepts a `seedURL` but ignores it and always loads the bundled file.
 - `isAccountDeletionPending` is written but never read, and is not cleared if deletion fails.
 - After logout, `SceneDelegate` still saves the old persistence controller when entering the background.
-- The Health permission text says the app reads age, height and weight. It requests no read access.
 - `README.md` is outdated: it lists Xcode 14 and iOS 15, an old folder tree, and `IMAGEKIT_URL_ENDPOINT` instead of `IMAGEKIT_PUBLIC_URL`.
 - Some paths contain typos or trailing spaces (`UserSevice.swift`, `ChnageUserName/`, `DeleteAccount /`, `SetTableLayout .swift`). Quote paths in shell commands.
