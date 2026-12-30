@@ -2,7 +2,7 @@
 
 Start here before running, writing or reviewing tests. It records how the tests work, what has already been checked, and what to do next, so that nobody has to repeat the analysis. [`ARCHITECTURE.md`](ARCHITECTURE.md) describes the app itself, and [`CLAUDE.md`](CLAUDE.md) holds the rules for working on it.
 
-**Status on 2026-12-30:** 171 tests, all passing, on the `test` branch.
+**Status on 2026-12-30:** 172 tests, all passing, on the `test` branch.
 
 ## Read this first
 
@@ -125,6 +125,7 @@ Do not investigate these again.
   - Edit Profile sent untrimmed text to Firestore.
   - A workout whose upload failed was never tried again and was lost on logout.
   - Apple Health recorded sessions one duration too early. Replacing the entry after an edit was checked once against real HealthKit in the simulator; no test covers it.
+  - Turning Apple Health on in Settings was never stored.
 - **Restored:** the 7 mapper tests, which commit `907a255` had deleted without mentioning it.
 - **Merged `dev` into `test`:** app code was taken from `dev`, because every app change on `test` already existed there in the same or a newer form.
 - **Open question:** editing a workout shows `-` for previous values. No test covers this, because it is not decided whether it is intended. Ask the owner before changing it.
@@ -137,7 +138,7 @@ The view models are done. Services come next. Many of them talk to Firebase, Hea
 2. **`DataSeeder` and `ExerciseRepository`:** seeds only an empty catalogue, stable IDs, name search. `seedURL` is ignored today, so use the bundled file.
 3. **`WorkoutTextShareService`, `AppPreferencesService`, `UserManager`, `KeychainHelper`:** small and quick. Give `KeychainHelper` its own service name.
 4. **`FirebaseSyncService`, `UserService`, `AuthService`, `HealthKitService`, `ImageKitService`:** they create their SDK objects themselves, so they need a small injection point first. Agree on that design with the owner.
-5. **Known defects** listed in `ARCHITECTURE.md`. Agree with the owner which to fix, and start each one with a failing test. Settings never storing the Apple Health switch is a good first one.
+5. **Known defects** listed in `ARCHITECTURE.md`. Agree with the owner which to fix, and start each one with a failing test.
 
 Do not write tests that lock in a known defect as if it were correct.
 

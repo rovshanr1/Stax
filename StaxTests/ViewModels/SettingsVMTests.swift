@@ -135,6 +135,14 @@ final class SettingsVMTests: XCTestCase {
         XCTAssertNotNil(userManager.currentUser)
     }
 
+    func test_health_granted_isStoredAndStaysOn() async {
+        sut.input.toggleHealthKit.send(true)
+        await waitUntil { self.healthSwitch != nil }
+
+        XCTAssertEqual(healthSwitch, true)
+        XCTAssertTrue(preferences.isHealthKitSyncEnabled)
+    }
+
     func test_health_off_isStored() {
         preferences.isHealthKitSyncEnabled = true
 
