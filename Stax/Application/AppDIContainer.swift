@@ -60,7 +60,7 @@ final class AppDIContainer: AppDependencies{
         let workoutSets = DataRepository<WorkoutSet>(context: context)
         let dataRepository = DataRepository<Workout>(context: context)
         
-        return WorkoutSessionRepository(baseExerciseRepo: baseExerciseRepo, exerciseRepo: exerciseRepo, workoutSets: workoutSets, workoutRepo: dataRepository)
+        return WorkoutSessionRepository(baseExerciseRepo: baseExerciseRepo, exerciseRepo: exerciseRepo, workoutSets: workoutSets, workoutRepo: dataRepository, syncManager: sharedSyncManager)
     }()
     
     lazy var sharedFirebaseService: FirebaseSyncService = {
@@ -76,7 +76,8 @@ final class AppDIContainer: AppDependencies{
         return SyncManager(workoutRepo: workoutRepo,
                            exerciseRepo: exerciseRepo,
                            setRepo: setRepo,
-                           exercise: exerciseDefRepo
+                           exercise: exerciseDefRepo,
+                           firebaseSyncService: sharedFirebaseService
         )
     }()
     

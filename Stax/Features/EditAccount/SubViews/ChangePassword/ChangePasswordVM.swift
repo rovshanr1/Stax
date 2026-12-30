@@ -64,7 +64,7 @@ final class ChangePasswordVM {
                 guard let self else { return }
                 
                 self.draftCurrentPassword = currentPassword
-                
+                self.checkIfUpdateShouldBeEnabled()
             }
             .store(in: &cancellables)
         

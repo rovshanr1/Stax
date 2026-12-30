@@ -50,10 +50,12 @@ final class WorkoutSessionRepository: SessionServiceProtocol{
     private let exerciseRepo: DataRepository<WorkoutExercise>
     private let workoutSets: DataRepository<WorkoutSet>
     private let workoutRepo: DataRepository<Workout>
+    private let syncManager: SyncManagerInterface
     
     //State
     private var currentWorkout: Workout?
-    private var isEditMode: Bool = false
+    /// The workout as it was before editing. It is nil while logging a new workout.
+    private var originalWorkout: WorkoutDomainModel?
     
     var currentWorkoutID: String? { return currentWorkout?.id?.uuidString }
     
@@ -63,19 +65,24 @@ final class WorkoutSessionRepository: SessionServiceProtocol{
     init(baseExerciseRepo: DataRepository<Exercise>,
          exerciseRepo: DataRepository<WorkoutExercise>,
          workoutSets: DataRepository<WorkoutSet>,
-         workoutRepo: DataRepository<Workout>) {
+         workoutRepo: DataRepository<Workout>,
+         syncManager: SyncManagerInterface) {
         self.baseExerciseRepo = baseExerciseRepo
         self.exerciseRepo = exerciseRepo
         self.workoutSets = workoutSets
         self.workoutRepo = workoutRepo
+        self.syncManager = syncManager
     }
     
     //MARK: - Session
     
     func setupSession(workoutID: String?) -> (id: String, initialDuration: Double) {
+        // The repository is shared between sessions, so history must be reloaded for each one
+        cachedPreviousSets.removeAll()
+        
         if let id = workoutID, let existingWorkout = workoutRepo.fetch(by: id) {
             self.currentWorkout = existingWorkout
-            self.isEditMode = true
+            self.originalWorkout = existingWorkout.toDomain()
             
             let saveDuration = existingWorkout.duration
             self.notifyUI()
@@ -83,7 +90,7 @@ final class WorkoutSessionRepository: SessionServiceProtocol{
             return (id, saveDuration)
         }
         
-        self.isEditMode = false
+        self.originalWorkout = nil
         
         let newWorkout = workoutRepo.create()
         newWorkout.id = UUID()
@@ -99,9 +106,9 @@ final class WorkoutSessionRepository: SessionServiceProtocol{
         guard let workout = currentWorkout,
               let workoutID = workout.id?.uuidString else { return }
         
-        if isEditMode {
+        if let originalWorkout {
+            restore(originalWorkout)
             resetState()
-            isEditMode = false
             return
         }
         
@@ -122,6 +129,10 @@ final class WorkoutSessionRepository: SessionServiceProtocol{
         
         workout.duration = duration
         
+        if let currentWorkoutID {
+            syncManager.markForUpload(workoutID: currentWorkoutID)
+        }
+        
         workoutRepo.save()
             .sink { completion  in
                 if case .failure(let error) = completion{
@@ -132,8 +143,18 @@ final class WorkoutSessionRepository: SessionServiceProtocol{
         
     }
     
+    /// Session changes are saved as they are made, so leaving an edit has to write the original back
+    private func restore(_ workout: WorkoutDomainModel) {
+        do {
+            _ = try syncManager.restoreWorkouts([workout])
+        } catch {
+            print("Error restoring edited workout: \(error)")
+        }
+    }
+    
     private func resetState(){
         currentWorkout = nil
+        originalWorkout = nil
         cachedPreviousSets.removeAll()
         exercisesSubject.send([])
         sessionStatsSubject.send((volume: 0, sets: 0))
@@ -223,7 +244,7 @@ final class WorkoutSessionRepository: SessionServiceProtocol{
         guard let setToUpdate = workoutSets.fetch(by: setID) else { return }
         
         setToUpdate.weight = weight
-        setToUpdate.reps = Int16(reps)
+        setToUpdate.reps = Int16(clamping: reps)
         setToUpdate.isCompleted = isDone
         
         persist("updateSet")
@@ -265,6 +286,7 @@ final class WorkoutSessionRepository: SessionServiceProtocol{
         let pastSession = exerciseRepo.fetchPreviousSession(for: baseExercise, currentWorkout: workout)
         
         let pastSets = (pastSession?.workoutSets as? Set<WorkoutSet> ?? [])
+            .filter { $0.isCompleted }
             .sorted { $0.orderIndex < $1.orderIndex }
             .map { cdSet in
                 WorkoutSetDomainModel(

@@ -167,10 +167,10 @@ final class EditProfileVM{
     private func updateUserInDB(newURL: String?){
         Task{
             do{
-                try await userService.updateUserProfile(name: draftName, bio: draftBio, imageURL: newURL)
-                
                 let finalName = draftName.trimmingCharacters(in: .whitespacesAndNewlines)
                 let finalBio = draftBio.trimmingCharacters(in: .whitespacesAndNewlines)
+                
+                try await userService.updateUserProfile(name: finalName, bio: finalBio, imageURL: newURL)
                 
                 guard var updateUser = userManager.currentUser else { return }
                 updateUser.name = finalName
