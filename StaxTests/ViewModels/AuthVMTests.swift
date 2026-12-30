@@ -88,6 +88,47 @@ final class AuthVMTests: XCTestCase {
         XCTAssertNil(KeychainHelper.shared.read())
     }
 
+    //MARK: - Forgot password
+    func test_forgotPassword_sendsLinkToTypedEmail() async {
+        let sut = LoginVM(authService: auth)
+        var sentTo: [String] = []
+        sut.output.passwordResetSent.sink { sentTo.append($0) }.store(in: &cancellables)
+        sut.input.updateEmail.send(" a@b.co ")
+
+        sut.input.didTapForgotPassword.send()
+        await waitUntil { !sentTo.isEmpty }
+
+        XCTAssertEqual(auth.passwordResets, ["a@b.co"])
+        XCTAssertEqual(sentTo, ["a@b.co"])
+    }
+
+    func test_forgotPassword_withoutValidEmail_asksForIt() {
+        let sut = LoginVM(authService: auth)
+        var errors: [String] = []
+        sut.output.errorMessage.sink { errors.append($0) }.store(in: &cancellables)
+
+        sut.input.didTapForgotPassword.send()
+
+        XCTAssertEqual(errors.count, 1)
+        XCTAssertTrue(auth.passwordResets.isEmpty)
+    }
+
+    func test_forgotPassword_failure_showsError() async {
+        auth.updateError = TestError()
+        let sut = LoginVM(authService: auth)
+        var errors: [String] = []
+        var sent = false
+        sut.output.errorMessage.sink { errors.append($0) }.store(in: &cancellables)
+        sut.output.passwordResetSent.sink { _ in sent = true }.store(in: &cancellables)
+        sut.input.updateEmail.send("a@b.co")
+
+        sut.input.didTapForgotPassword.send()
+        await waitUntil { !errors.isEmpty }
+
+        XCTAssertEqual(errors, ["Test error"])
+        XCTAssertFalse(sent)
+    }
+
     //MARK: - Sign up
     private func makeSignUp() -> SignUpVM {
         SignUpVM(authService: auth, userService: users)

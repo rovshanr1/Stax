@@ -12,6 +12,7 @@ class LoginContentView: UIView {
     
     var onTappedSignUp: (() -> Void)?
     var onTappedLogin: (() -> Void)?
+    var onTappedForgotPassword: (() -> Void)?
     
     var didChangeEmail: ((String) -> Void)?
     var didChangePassword: ((String) -> Void)?
@@ -229,6 +230,7 @@ class LoginContentView: UIView {
     private func bindAction() {
         signUp.addTarget(self, action: #selector(handleSignUp), for: .touchUpInside)
         loginButton.addTarget(self, action: #selector(handleLogin), for: .touchUpInside)
+        forgotPassword.addTarget(self, action: #selector(handleForgotPassword), for: .touchUpInside)
         
         emailTextField.addTarget(self, action: #selector(handleEmailTextField), for: .editingChanged)
         passwordTextField.addTarget(self, action: #selector(handlePasswordTextField), for: .editingChanged)
@@ -248,6 +250,10 @@ class LoginContentView: UIView {
     
     @objc private func handleLogin() {
         onTappedLogin?()
+    }
+    
+    @objc private func handleForgotPassword() {
+        onTappedForgotPassword?()
     }
     
     @objc private func handleSignUp() {

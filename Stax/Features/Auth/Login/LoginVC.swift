@@ -60,6 +60,10 @@ class LoginVC: UIViewController {
             self?.vm.input.didTapLogin.send()
         }
         
+        contentView.onTapForgotPassword = { [weak self] in
+            self?.vm.input.didTapForgotPassword.send()
+        }
+        
         contentView.didChangeEmail = { [weak self] email in
             self?.vm.input.updateEmail.send(email)
         }
@@ -89,6 +93,18 @@ class LoginVC: UIViewController {
             .sink { [weak self] errorMessage in
                 guard let self else { return }
                 AlertManager.showErrorAlert(on: self, message: errorMessage)
+            }
+            .store(in: &cancellables)
+        
+        vm.output.passwordResetSent
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] email in
+                guard let self else { return }
+                AlertManager.showErrorAlert(
+                    on: self,
+                    title: "Check Your Email",
+                    message: "If there is an account for \(email), you will receive a link to reset your password."
+                )
             }
             .store(in: &cancellables)
         
