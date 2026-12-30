@@ -179,7 +179,7 @@ A failed or timed-out restore does not block launch; it is retried next time. `S
 4. Volume is weight × reps over completed sets only.
 5. If the exercise has a rest duration, completing a set starts the rest timer, except for the exercise's last set. Undoing that set stops it. Rest durations are held in memory for the session only.
 6. **Finish** needs at least one completed set, when editing too. Otherwise an alert is shown and the session continues. It then stores the duration and opens the summary. Calories are estimated at a flat 6 kcal per minute.
-7. **Save** runs in sequence: Core Data, Firestore, then Apple Health if enabled. Cloud and Health failures show a warning but keep the local workout.
+7. **Save** runs in sequence: Core Data, Firestore, then Apple Health if enabled. Cloud and Health failures show a warning but keep the local workout. Health entries carry the workout ID, so saving an edited workout replaces its entry.
 
 Both timers calculate from dates rather than counting ticks, so they stay correct after the app is suspended.
 
@@ -215,7 +215,7 @@ Found by reading the code on 2026-12-29 unless marked otherwise. Confirm each on
 - If the app is terminated during an edit, the changes made so far stay, because the original is held only in memory.
 - Uploads that failed before retrying was added are not marked as waiting, so logout does not warn about them. Saving such a workout again uploads it.
 - Leaving the app on the summary screen keeps the workout as "Unknown Workout". It is uploaded on a later launch.
-- Apple Health receives `Workout.date` (the start) as the end time, so sessions are recorded one duration too early. Saving an edited workout adds a second Health entry.
+- Apple Health entries written before the workout ID was added to them have the wrong time and are not replaced when that workout is edited.
 
 **Behaviour**
 

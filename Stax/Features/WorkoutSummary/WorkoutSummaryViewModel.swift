@@ -189,8 +189,8 @@ final class WorkoutSummaryViewModel {
         
         do {
             try await healthKitService.saveWorkout(
-                duration: stats.duration, volume: stats.volume, sets: stats.totalSets,
-                calories: stats.caloriesBurned ?? 0, date: workoutDate
+                id: workoutID, startDate: workoutDate, duration: stats.duration,
+                volume: stats.volume, sets: stats.totalSets, calories: stats.caloriesBurned ?? 0
             )
         } catch {
             print("HealthKit sync failed: \(error)")

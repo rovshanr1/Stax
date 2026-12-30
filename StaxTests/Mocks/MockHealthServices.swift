@@ -14,12 +14,16 @@ final class MockHealthKitService: HealthKitServiceInterface {
 
     private(set) var authorizationRequestCount = 0
     private(set) var savedDurations: [TimeInterval] = []
+    private(set) var savedIDs: [String] = []
+    private(set) var savedStartDates: [Date] = []
 
     func requestAuthorization() async -> Bool {
         authorizationRequestCount += 1
         return authorizationGranted
     }
-    func saveWorkout(duration: TimeInterval, volume: Double, sets: Int, calories: Double, date: Date) async throws {
+    func saveWorkout(id: String, startDate: Date, duration: TimeInterval, volume: Double, sets: Int, calories: Double) async throws {
+        savedIDs.append(id)
+        savedStartDates.append(startDate)
         savedDurations.append(duration)
         if let saveError { throw saveError }
     }

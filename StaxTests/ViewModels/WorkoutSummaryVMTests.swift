@@ -131,6 +131,20 @@ final class WorkoutSummaryVMTests: XCTestCase {
         XCTAssertEqual(health.savedDurations, [3600])
     }
 
+    /// Health needs the start time, and the ID lets it replace the entry when the workout is edited
+    func test_save_health_receivesIDAndStartDate() async {
+        let workout = Fixture.workout()
+        repository.stubbedWorkoutDetails = workout
+        preferences.isHealthKitSyncEnabled = true
+        makeSUT()
+
+        sut.input.saveWorkout.send()
+        await waitUntil { self.finishedCount == 1 }
+
+        XCTAssertEqual(health.savedIDs, ["W1"])
+        XCTAssertEqual(health.savedStartDates, [workout.date])
+    }
+
     func test_save_healthFailure_warnsButFinishes() async {
         health.saveError = TestError()
         preferences.isHealthKitSyncEnabled = true

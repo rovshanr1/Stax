@@ -2,7 +2,7 @@
 
 Start here before running, writing or reviewing tests. It records how the tests work, what has already been checked, and what to do next, so that nobody has to repeat the analysis. [`ARCHITECTURE.md`](ARCHITECTURE.md) describes the app itself, and [`CLAUDE.md`](CLAUDE.md) holds the rules for working on it.
 
-**Status on 2026-12-30:** 170 tests, all passing, on the `test` branch.
+**Status on 2026-12-30:** 171 tests, all passing, on the `test` branch.
 
 ## Read this first
 
@@ -124,6 +124,7 @@ Do not investigate these again.
   - Change Password stayed disabled when the current password was typed last.
   - Edit Profile sent untrimmed text to Firestore.
   - A workout whose upload failed was never tried again and was lost on logout.
+  - Apple Health recorded sessions one duration too early. Replacing the entry after an edit was checked once against real HealthKit in the simulator; no test covers it.
 - **Restored:** the 7 mapper tests, which commit `907a255` had deleted without mentioning it.
 - **Merged `dev` into `test`:** app code was taken from `dev`, because every app change on `test` already existed there in the same or a newer form.
 - **Open question:** editing a workout shows `-` for previous values. No test covers this, because it is not decided whether it is intended. Ask the owner before changing it.
