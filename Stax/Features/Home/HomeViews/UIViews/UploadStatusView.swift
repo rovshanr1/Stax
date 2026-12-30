@@ -6,7 +6,7 @@
 import UIKit
 import SnapKit
 
-/// A thin moving line while workouts are uploading, and a message with a retry button if some are left
+/// A thin moving line while data is uploading, and a message with a retry button if some are left
 final class UploadStatusView: UIView {
     static let messageHeight: CGFloat = 44
     private static let lineHeight: CGFloat = 3
@@ -19,7 +19,7 @@ final class UploadStatusView: UIView {
         let view = UIView()
         view.clipsToBounds = true
         view.isAccessibilityElement = true
-        view.accessibilityLabel = "Uploading workouts"
+        view.accessibilityLabel = "Uploading"
         return view
     }()
     
@@ -97,7 +97,7 @@ final class UploadStatusView: UIView {
         isUserInteractionEnabled = false
         
         if case .waiting(let count) = status {
-            messageLabel.text = count == 1 ? "1 workout not backed up" : "\(count) workouts not backed up"
+            messageLabel.text = count == 1 ? "1 item not backed up" : "\(count) items not backed up"
             messageStack.isHidden = false
             backgroundColor = .systemGroupedBackground
             isUserInteractionEnabled = true

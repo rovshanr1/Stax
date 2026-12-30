@@ -52,6 +52,7 @@ final class UserDataWipeService: UserDataWipeServiceProtocol {
             UserDefaultsKeys.healthKitEnabled,
             UserDefaultsKeys.isSeededFromFirebase,
             UserDefaultsKeys.workoutsPendingUpload,
+            UserDefaultsKeys.templatesPendingUpload,
             UserDefaultsKeys.workoutBeforeEditing
         ]
         

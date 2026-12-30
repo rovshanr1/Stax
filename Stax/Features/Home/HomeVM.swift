@@ -71,7 +71,7 @@ final class HomeVM {
             .sink { [weak self] id in
                 guard let self else { return }
                 workoutRepo.deleteWorkout(by: id)
-                syncManager.cancelUpload(workoutID: id)
+                syncManager.cancelUpload(.workout(id))
                 
                 self.deleteWorkout(withId: id)
                 
@@ -88,7 +88,7 @@ final class HomeVM {
         input.retryUpload
             .sink { [weak self] in
                 guard let self else { return }
-                Task { [syncManager] in await syncManager.uploadPendingWorkouts() }
+                Task { [syncManager] in await syncManager.uploadPending() }
             }
             .store(in: &cancellables)
         syncManager.uploadStatusPublisher

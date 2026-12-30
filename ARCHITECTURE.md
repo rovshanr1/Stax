@@ -148,6 +148,7 @@ The catalogue is 20 exercises in `Common/Resources/exercises_seed.json`. **Their
 ```
 users/{uid}                        id, name, email, profileImage, bio
 users/{uid}/workouts/{workoutId}   encoded WorkoutDomainModel, exercises and sets nested
+users/{uid}/templates/{templateId} encoded WorkoutTemplateDomainModel, exercises nested
 ```
 
 Workout documents are produced directly by `Codable`. Renaming or removing a field in a domain model, or adding a non-optional one, can break decoding of existing cloud data.
@@ -160,6 +161,7 @@ Workout documents are produced directly by `Codable`. Renaming or removing a fie
 | `isSeededFromFirebase` | Cloud restore finished; skip it on later launches |
 | `healthKitEnabled` | Apple Health sync preference |
 | `workoutsPendingUpload` | IDs of finished workouts whose current version is not in the cloud yet |
+| `templatesPendingUpload` | The same for templates |
 | `workoutBeforeEditing` | Original of the workout being edited, as JSON |
 | `isAccountDeletionPending` | Set while an account is being deleted |
 
@@ -173,8 +175,8 @@ Workout documents are produced directly by `Codable`. Renaming or removing a fie
    1. Seed the exercise catalogue. This must come first, because restored workouts link to it.
    2. Undo an edit that was interrupted by closing the app.
    3. Delete abandoned workouts (no name and zero duration), left behind if the app was closed mid-session.
-   4. Upload waiting workouts (see [Uploads](#uploads)). If `isSeededFromFirebase` is true, this runs in the background and launch continues.
-   5. If it is false, fetch cloud workouts with an 8-second timeout and restore them. This is skipped while uploads are still waiting, because restoring would overwrite newer local changes.
+   4. Upload waiting workouts and templates (see [Uploads](#uploads)). If `isSeededFromFirebase` is true, this runs in the background and launch continues.
+   5. If it is false, fetch cloud workouts and templates with an 8-second timeout and restore them. This is skipped while uploads are still waiting, because restoring would overwrite newer local changes.
 4. The main tabs appear when both the animation and this work are finished.
 
 A failed or timed-out restore does not block launch; it is retried next time. `SyncManager.restoreWorkouts` saves once and rolls back on error. The flag is set only if every document decoded and every exercise definition was found.
@@ -193,12 +195,12 @@ Both timers calculate from dates rather than counting ticks, so they stay correc
 
 ### Uploads
 
-`SyncManager` handles every workout upload. **Finish** marks the workout as waiting, and the mark is removed only when Firestore confirms the version that is on the device.
+`SyncManager` uploads workouts and templates, told apart by `UploadItem`. Whoever changes an item marks it as waiting (for a workout, **Finish** does), and the mark is removed only when Firestore confirms the version that is on the device.
 
 - Uploads run in the background after **Save**, on launch, when the app returns to the foreground, from **Retry** on Home, and before logout. Calls during a running upload join it.
 - Each upload times out after 8 seconds, because Firestore gives no answer while offline. It still sends the write once the connection is back, and that late answer removes the mark too.
 - `holdUpload(of:)` keeps the workout of the open session out of uploads until it is saved or cancelled. Without it, a discarded workout could stay in the cloud.
-- Home shows `uploadStatusPublisher` below the navigation bar: a moving line while uploading, a message with **Retry** if workouts are still waiting.
+- Home shows `uploadStatusPublisher` below the navigation bar: a moving line while uploading, a message with **Retry** if something is still waiting. Logout asks before deleting it.
 
 ### Editing a workout
 
@@ -218,7 +220,7 @@ Editing reopens the session screen with an existing workout ID, and the timer co
 - **Profile photo:** the app sends a Firebase ID token to an external backend (URL in `ImageKitService`), which returns an ImageKit upload token. The resulting URL is saved in Firestore. That backend is not in this repository.
 - **Forgot password:** the login screen sends a Firebase reset link to the typed address.
 - **Change email:** Firebase sends a link to the new address and changes it only after the user opens it. `UserService.getUser` treats the Auth address as the correct one and updates the Firestore copy when they differ.
-- **Logout:** upload waiting workouts. If some still cannot be uploaded, ask the user before continuing. Then wipe local data, sign out, then `MainCoordinator` builds a new container and shows authentication.
+- **Logout:** upload waiting workouts and templates. If some still cannot be uploaded, ask the user before continuing. Then wipe local data, sign out, then `MainCoordinator` builds a new container and shows authentication.
 - **Delete account:** needs the password and a 10-second wait. Reauthenticate, delete Firestore data, delete the Auth user, wipe local data, then follow the logout path.
 
 ## Known issues
@@ -230,9 +232,6 @@ Found by reading the code on 2026-12-29 unless marked otherwise. Confirm each on
 - Uploads that failed before retrying was added are not marked as waiting, so logout does not warn about them. Saving such a workout again uploads it.
 - Leaving the app on the summary screen keeps the workout as "Unknown Workout". It is uploaded on a later launch.
 - Apple Health entries written before the workout ID was added to them have the wrong time and are not replaced when that workout is edited.
-
-**Behaviour**
-
 
 **Configuration and cleanup**
 

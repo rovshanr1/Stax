@@ -176,9 +176,9 @@ final class WorkoutSummaryViewModel {
     
     /// The workout is safe on the device, so the screen does not wait for this. Home shows the progress
     private func uploadInBackground() {
-        syncManager.markForUpload(workoutID: workoutID)
+        syncManager.markForUpload(.workout(workoutID))
         syncManager.holdUpload(of: nil)
-        Task { [syncManager] in await syncManager.uploadPendingWorkouts() }
+        Task { [syncManager] in await syncManager.uploadPending() }
     }
     
     private func syncToHealthKitIfEnabled() async {

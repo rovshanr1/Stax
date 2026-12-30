@@ -89,38 +89,38 @@ final class SplashVM{
     private func syncWithCloud() async {
         guard !userDefaults.bool(forKey: UserDefaultsKeys.isSeededFromFirebase) else {
             // Nothing on screen depends on this, so launch does not wait for it
-            Task { [syncManager] in await syncManager.uploadPendingWorkouts() }
+            Task { [syncManager] in await syncManager.uploadPending() }
             return
         }
         
-        // Restoring replaces local workouts, so changes the cloud does not have must go up first
-        guard await syncManager.uploadPendingWorkouts() == 0 else { return }
+        // Restoring replaces local data, so changes the cloud does not have must go up first
+        guard await syncManager.uploadPending() == 0 else { return }
         await restoreFromCloud()
     }
     
     private func restoreFromCloud() async {
-        guard let fetched = await fetchCloudWorkoutsWithTimeout() else { return }
+        guard let fetched = await fetchCloudDataWithTimeout() else { return }
  
         do {
             let result = try syncManager.restoreWorkouts(fetched.workouts)
- 
-
-            let isComplete = fetched.undecodableCount == 0 && result.missingExerciseDefinitions == 0
+            let missingDefinitions = try syncManager.restoreTemplates(fetched.templates) + result.missingExerciseDefinitions
+            
+            let isComplete = fetched.undecodableCount == 0 && missingDefinitions == 0
             if isComplete {
                 userDefaults.set(true, forKey: UserDefaultsKeys.isSeededFromFirebase)
             }
  
             print("SplashVM: restored \(result.restoredWorkouts), skipped \(result.skippedWorkouts), "
-                  + "undecodable \(fetched.undecodableCount), missing definitions \(result.missingExerciseDefinitions)")
+                  + "undecodable \(fetched.undecodableCount), missing definitions \(missingDefinitions)")
         } catch {
             print("SplashVM: cloud restore failed, will retry next launch: \(error)")
         }
     }
     
-    private func fetchCloudWorkoutsWithTimeout() async -> CloudFetchResult? {
+    private func fetchCloudDataWithTimeout() async -> CloudFetchResult? {
         do {
             return try await withTimeout(seconds: cloudFetchTimeout) { [firebaseSyncService] in
-                try await firebaseSyncService.fetchInitialWorkoutsFromCloud()
+                try await firebaseSyncService.fetchInitialDataFromCloud()
             }
         } catch {
             print("SplashVM: cloud fetch failed: \(error.localizedDescription)")

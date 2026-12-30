@@ -15,6 +15,11 @@ struct SyncRestoreResult{
     let missingExerciseDefinitions: Int
 }
 
+enum UploadItem: Hashable {
+    case workout(String)
+    case template(String)
+}
+
 enum UploadStatus: Equatable {
     case idle
     case uploading
@@ -25,16 +30,18 @@ protocol SyncManagerInterface{
     var uploadStatusPublisher: AnyPublisher<UploadStatus, Never> { get }
     
     func restoreWorkouts(_ cloudWorkouts: [WorkoutDomainModel]) throws -> SyncRestoreResult
+    /// Returns how many exercise definitions were not found
+    func restoreTemplates(_ cloudTemplates: [WorkoutTemplateDomainModel]) throws -> Int
     
-    /// Remembers that the cloud does not have the current version of this workout yet
-    func markForUpload(workoutID: String)
-    func cancelUpload(workoutID: String)
+    /// Remembers that the cloud does not have the current version of this item yet
+    func markForUpload(_ item: UploadItem)
+    func cancelUpload(_ item: UploadItem)
     /// Keeps the workout of the open session out of uploads, because it may still change or be discarded.
     /// Pass nil once it is saved or cancelled.
     func holdUpload(of workoutID: String?)
-    /// Tries every waiting workout again and returns how many are still waiting
+    /// Tries every waiting item again and returns how many are still waiting
     @discardableResult
-    func uploadPendingWorkouts() async -> Int
+    func uploadPending() async -> Int
 }
 
 final class SyncManager: SyncManagerInterface{
@@ -43,6 +50,7 @@ final class SyncManager: SyncManagerInterface{
     private let exerciseRepo: DataRepository<WorkoutExercise>
     private let setRepo: DataRepository<WorkoutSet>
     private let exerciseDefRepo: DataRepository<Exercise>
+    private let templateRepo: WorkoutTemplateRepositoryProtocol
     private let firebaseSyncService: FirebaseSyncServiceInterface
     private let userDefaults: UserDefaults
     private let uploadTimeout: TimeInterval
@@ -52,7 +60,7 @@ final class SyncManager: SyncManagerInterface{
     private var uploadTask: Task<Void, Never>?
     private var heldWorkoutID: String?
     /// Grows with every change, so an upload can tell whether it still carries the latest version
-    private var revisions: [String: Int] = [:]
+    private var revisions: [UploadItem: Int] = [:]
     
     var uploadStatusPublisher: AnyPublisher<UploadStatus, Never> {
         uploadStatusSubject.removeDuplicates().eraseToAnyPublisher()
@@ -64,6 +72,7 @@ final class SyncManager: SyncManagerInterface{
          exerciseRepo: DataRepository<WorkoutExercise>,
          setRepo: DataRepository<WorkoutSet>,
          exercise: DataRepository<Exercise>,
+         templateRepo: WorkoutTemplateRepositoryProtocol,
          firebaseSyncService: FirebaseSyncServiceInterface,
          userDefaults: UserDefaults = .standard,
          uploadTimeout: TimeInterval = 8
@@ -73,6 +82,7 @@ final class SyncManager: SyncManagerInterface{
         self.exerciseRepo = exerciseRepo
         self.setRepo = setRepo
         self.exerciseDefRepo = exercise
+        self.templateRepo = templateRepo
         self.firebaseSyncService = firebaseSyncService
         self.userDefaults = userDefaults
         self.uploadTimeout = uploadTimeout
@@ -113,21 +123,51 @@ final class SyncManager: SyncManagerInterface{
                                     missingExerciseDefinitions: missingDefinitions)
        }
     
-    //MARK: - Upload
-    private var pendingWorkoutIDs: [String] {
-        get { userDefaults.stringArray(forKey: UserDefaultsKeys.workoutsPendingUpload) ?? [] }
-        set { userDefaults.set(newValue, forKey: UserDefaultsKeys.workoutsPendingUpload) }
-    }
-    
-    func markForUpload(workoutID: String) {
-        revisions[workoutID, default: 0] += 1
+    func restoreTemplates(_ cloudTemplates: [WorkoutTemplateDomainModel]) throws -> Int {
+        var missingDefinitions = 0
         
-        guard !pendingWorkoutIDs.contains(workoutID) else { return }
-        pendingWorkoutIDs.append(workoutID)
+        for cloud in cloudTemplates {
+            do {
+                try templateRepo.saveTemplate(cloud)
+            } catch WorkoutTemplateError.invalidID {
+                print("SyncManager: skipped template with invalid id: \(cloud.id)")
+                continue
+            }
+            
+            let linked = templateRepo.getTemplate(by: cloud.id)?.exercises.filter { $0.exercise != nil }.count ?? 0
+            missingDefinitions += cloud.exercises.filter { $0.exercise != nil }.count - linked
+        }
+        
+        return missingDefinitions
     }
     
-    func cancelUpload(workoutID: String) {
-        pendingWorkoutIDs.removeAll { $0 == workoutID }
+    //MARK: - Upload
+    private var pendingItems: [UploadItem] {
+        pendingIDs(UserDefaultsKeys.workoutsPendingUpload).map(UploadItem.workout)
+        + pendingIDs(UserDefaultsKeys.templatesPendingUpload).map(UploadItem.template)
+    }
+    
+    private func pendingIDs(_ key: String) -> [String] {
+        userDefaults.stringArray(forKey: key) ?? []
+    }
+    
+    private func setPending(_ isPending: Bool, _ item: UploadItem) {
+        let (key, id) = switch item {
+        case .workout(let id): (UserDefaultsKeys.workoutsPendingUpload, id)
+        case .template(let id): (UserDefaultsKeys.templatesPendingUpload, id)
+        }
+        
+        let others = pendingIDs(key).filter { $0 != id }
+        userDefaults.set(isPending ? others + [id] : others, forKey: key)
+    }
+    
+    func markForUpload(_ item: UploadItem) {
+        revisions[item, default: 0] += 1
+        setPending(true, item)
+    }
+    
+    func cancelUpload(_ item: UploadItem) {
+        setPending(false, item)
         publishUploadStatus()
     }
     
@@ -135,38 +175,43 @@ final class SyncManager: SyncManagerInterface{
         heldWorkoutID = workoutID
     }
     
-    func uploadPendingWorkouts() async -> Int {
-        // A call during a running upload joins it. The loop also picks up workouts marked meanwhile
+    func uploadPending() async -> Int {
+        // A call during a running upload joins it. The loop also picks up items marked meanwhile
         let task = uploadTask ?? Task { await uploadAll() }
         uploadTask = task
         await task.value
         
-        return pendingWorkoutIDs.count
+        return pendingItems.count
     }
     
     private func uploadAll() async {
-        var triedRevisions: [String: Int] = [:]
+        let heldItem = { [self] in heldWorkoutID.map(UploadItem.workout) }
+        var triedRevisions: [UploadItem: Int] = [:]
         
-        while let id = pendingWorkoutIDs.first(where: {
-            $0 != heldWorkoutID && triedRevisions[$0] != revisions[$0, default: 0]
+        while let item = pendingItems.first(where: {
+            $0 != heldItem() && triedRevisions[$0] != revisions[$0, default: 0]
         }) {
-            guard let workout = workoutRepo.fetch(by: id) else {
+            guard let send = makeUpload(for: item) else {
                 // Deleted in the meantime
-                pendingWorkoutIDs.removeAll { $0 == id }
+                setPending(false, item)
                 continue
             }
             
-            let revision = revisions[id, default: 0]
-            triedRevisions[id] = revision
+            let revision = revisions[item, default: 0]
+            triedRevisions[item] = revision
             uploadStatusSubject.send(.uploading)
             
             do {
-                try await upload(workout.toDomain(), revision: revision)
+                try await withTimeout(seconds: uploadTimeout) { [self] in
+                    try await send()
+                    // Runs even after the timeout: Firestore answers once the connection is back
+                    confirmUpload(of: item, revision: revision)
+                }
             } catch is TimeoutError {
                 print("SyncManager: no answer from the cloud, uploads will be retried later")
                 break
             } catch {
-                print("SyncManager: upload of \(id) failed: \(error)")
+                print("SyncManager: upload of \(item) failed: \(error)")
             }
         }
         
@@ -174,23 +219,27 @@ final class SyncManager: SyncManagerInterface{
         publishUploadStatus()
     }
     
-    private func upload(_ workout: WorkoutDomainModel, revision: Int) async throws {
-        try await withTimeout(seconds: uploadTimeout) { [self] in
-            try await firebaseSyncService.syncWorkoutToCloud(workout: workout)
-            // Runs even after the timeout: Firestore answers once the connection is back
-            confirmUpload(workoutID: workout.id, revision: revision)
+    /// Reads the item now, so the upload carries the version its revision stands for
+    private func makeUpload(for item: UploadItem) -> (() async throws -> Void)? {
+        switch item {
+        case .workout(let id):
+            guard let workout = workoutRepo.fetch(by: id)?.toDomain() else { return nil }
+            return { [firebaseSyncService] in try await firebaseSyncService.syncWorkoutToCloud(workout: workout) }
+        case .template(let id):
+            guard let template = templateRepo.getTemplate(by: id) else { return nil }
+            return { [firebaseSyncService] in try await firebaseSyncService.syncTemplateToCloud(template: template) }
         }
     }
     
-    private func confirmUpload(workoutID: String, revision: Int) {
-        guard revisions[workoutID, default: 0] == revision else { return }
-        pendingWorkoutIDs.removeAll { $0 == workoutID }
+    private func confirmUpload(of item: UploadItem, revision: Int) {
+        guard revisions[item, default: 0] == revision else { return }
+        setPending(false, item)
         publishUploadStatus()
     }
     
     private func publishUploadStatus() {
         guard uploadTask == nil else { return }
-        let count = pendingWorkoutIDs.count
+        let count = pendingItems.count
         uploadStatusSubject.send(count == 0 ? .idle : .waiting(count))
     }
     

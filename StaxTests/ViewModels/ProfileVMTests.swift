@@ -101,7 +101,7 @@ final class ProfileVMTests: XCTestCase {
 
         XCTAssertEqual(workouts.capturedDeletedWorkoutID, "W1")
         XCTAssertEqual(cloud.deletedWorkoutIDs, ["W1"])
-        XCTAssertEqual(syncManager.cancelledIDs, ["W1"])
+        XCTAssertEqual(syncManager.cancelled, [.workout("W1")])
     }
 
     func test_profile_share_publishesText() {

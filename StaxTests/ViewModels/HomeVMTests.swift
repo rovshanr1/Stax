@@ -70,7 +70,7 @@ final class HomeVMTests: XCTestCase {
     func test_deleteWorkout_cancelsItsUpload() {
         sut.input.deleteWorkout.send("ABC-123")
         
-        XCTAssertEqual(mockSyncManager.cancelledIDs, ["ABC-123"])
+        XCTAssertEqual(mockSyncManager.cancelled, [.workout("ABC-123")])
     }
     
     func test_uploadStatus_isForwarded() {

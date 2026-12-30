@@ -141,7 +141,7 @@ final class WorkoutSessionRepository: SessionServiceProtocol{
         workout.duration = duration
         
         if let currentWorkoutID {
-            syncManager.markForUpload(workoutID: currentWorkoutID)
+            syncManager.markForUpload(.workout(currentWorkoutID))
         }
         // From here on closing the app keeps the changes. Discard still uses the copy in memory
         userDefaults.removeObject(forKey: UserDefaultsKeys.workoutBeforeEditing)

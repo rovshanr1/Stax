@@ -152,12 +152,12 @@ class SettingsVC: UIViewController {
     }
     
     private func confirmLogoutWithoutUpload(count: Int) {
-        let workouts = count == 1 ? "1 workout has" : "\(count) workouts have"
+        let items = count == 1 ? "1 workout or template has" : "\(count) workouts or templates have"
         
         AlertManager.showConfirmationAlert(
             on: self,
-            title: "Workouts Not Backed Up",
-            message: "\(workouts) not been saved to the cloud. If you log out now, you may lose them. Check your connection and try again.",
+            title: "Not Everything Is Backed Up",
+            message: "\(items) not been saved to the cloud. If you log out now, you may lose them. Check your connection and try again.",
             confirmTitle: "Log Out Anyway",
             cancelTitle: "Cancel"
         ) { [weak self] in

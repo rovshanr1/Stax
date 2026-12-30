@@ -67,6 +67,12 @@ final class AppDIContainer: AppDependencies{
         return FirebaseSyncService()
     }()
     
+    lazy var sharedTemplateRepo: WorkoutTemplateRepositoryProtocol = {
+        return WorkoutTemplateRepository(templateRepo: DataRepository<WorkoutTemplate>(context: context),
+                                         templateExerciseRepo: DataRepository<TemplateExercise>(context: context),
+                                         exerciseDefRepo: DataRepository<Exercise>(context: context))
+    }()
+    
     lazy var sharedSyncManager: SyncManager = {
         let workoutRepo = DataRepository<Workout>(context: context)
         let exerciseRepo = DataRepository<WorkoutExercise>(context: context)
@@ -77,6 +83,7 @@ final class AppDIContainer: AppDependencies{
                            exerciseRepo: exerciseRepo,
                            setRepo: setRepo,
                            exercise: exerciseDefRepo,
+                           templateRepo: sharedTemplateRepo,
                            firebaseSyncService: sharedFirebaseService
         )
     }()

@@ -127,7 +127,7 @@ final class WorkoutSummaryVMTests: XCTestCase {
         sut.input.saveWorkout.send()
         await waitUntil { self.finishedCount == 1 && self.syncManager.log.calls == ["uploadPending"] }
 
-        XCTAssertEqual(syncManager.markedIDs, ["W1"])
+        XCTAssertEqual(syncManager.marked, [.workout("W1")])
         XCTAssertEqual(syncManager.heldIDs, [nil], "The saved workout may be uploaded now")
         XCTAssertTrue(warnings.isEmpty)
     }
@@ -154,7 +154,7 @@ final class WorkoutSummaryVMTests: XCTestCase {
         await waitUntil { self.finishedCount == 1 }
 
         XCTAssertEqual(warnings.count, 1)
-        XCTAssertEqual(syncManager.markedIDs, ["W1"])
+        XCTAssertEqual(syncManager.marked, [.workout("W1")])
     }
 
     /// Only the session knows whether to delete a new workout or restore an edited one

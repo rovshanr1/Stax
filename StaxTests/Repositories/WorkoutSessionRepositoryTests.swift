@@ -48,6 +48,9 @@ final class WorkoutSessionRepositoryTests: XCTestCase {
                                   exerciseRepo: exerciseRepo,
                                   setRepo: setRepo,
                                   exercise: baseRepo,
+                                  templateRepo: WorkoutTemplateRepository(templateRepo: DataRepository(context: context),
+                                                                          templateExerciseRepo: DataRepository(context: context),
+                                                                          exerciseDefRepo: baseRepo),
                                   firebaseSyncService: cloud,
                                   userDefaults: defaults)
 
@@ -129,14 +132,14 @@ final class WorkoutSessionRepositoryTests: XCTestCase {
         for id in [nil, editedID] {
             _ = sut.setupSession(workoutID: id)
             sut.finishWorkout(duration: 600)
-            _ = await syncManager.uploadPendingWorkouts()
+            _ = await syncManager.uploadPending()
             XCTAssertTrue(cloud.syncedWorkouts.isEmpty)
 
             sut.cancelWorkoutSession()
             await waitUntil { self.sut.currentWorkoutID == nil }
         }
 
-        _ = await syncManager.uploadPendingWorkouts()
+        _ = await syncManager.uploadPending()
         XCTAssertEqual(cloud.syncedWorkouts.map(\.duration), [3600], "Only the restored original")
     }
 

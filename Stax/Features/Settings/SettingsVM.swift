@@ -189,7 +189,7 @@ final class SettingsVM {
         Task{
             do{
                 if uploadingFirst {
-                    let unsyncedCount = await syncManager.uploadPendingWorkouts()
+                    let unsyncedCount = await syncManager.uploadPending()
                     
                     guard unsyncedCount == 0 else {
                         output.isLoading.send(false)

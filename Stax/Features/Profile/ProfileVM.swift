@@ -137,7 +137,7 @@ final class ProfileVM{
             .sink { [weak self] id in
                 guard let self else {return}
                 workoutRepo.deleteWorkout(by: id)
-                syncManager.cancelUpload(workoutID: id)
+                syncManager.cancelUpload(.workout(id))
                 self.deleteWorkout(withId: id)
             }
             .store(in: &cancellables)
