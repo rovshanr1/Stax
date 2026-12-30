@@ -189,7 +189,7 @@ Both timers calculate from dates rather than counting ticks, so they stay correc
 
 ### Editing a workout
 
-Editing reopens the session screen with an existing workout ID, and the timer continues from the saved duration. Changes apply directly to the stored workout as they are made.
+Editing reopens the session screen with an existing workout ID, and the timer continues from the saved duration. Previous values come from the last workout before the edited one. Changes apply directly to the stored workout as they are made.
 
 `WorkoutSessionRepository` keeps the original in memory while editing. **Cancel** on the session screen and **Discard** on the summary screen both call `cancelWorkoutSession()`: a new workout is deleted, an edited one is written back to its original state.
 
@@ -222,7 +222,6 @@ Found by reading the code on 2026-12-29 unless marked otherwise. Confirm each on
 **Behaviour**
 
 - Saving offline keeps the summary screen open for up to 8 seconds, until the upload times out.
-- Editing an existing workout shows "-" for previous values, except for exercises added or replaced during the edit.
 
 **Configuration and cleanup**
 

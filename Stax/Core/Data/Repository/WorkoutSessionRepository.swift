@@ -84,6 +84,11 @@ final class WorkoutSessionRepository: SessionServiceProtocol{
             self.currentWorkout = existingWorkout
             self.originalWorkout = existingWorkout.toDomain()
             
+            for case let workoutExercise as WorkoutExercise in existingWorkout.workoutExercises ?? [] {
+                guard let baseExercise = workoutExercise.exercise else { continue }
+                loadPreviousSetsIfNeeded(for: baseExercise, in: existingWorkout)
+            }
+            
             let saveDuration = existingWorkout.duration
             self.notifyUI()
             
