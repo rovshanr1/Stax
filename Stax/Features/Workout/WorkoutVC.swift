@@ -37,6 +37,7 @@ class WorkoutVC: UIViewController {
         super.viewDidLoad()
         
         setupLeftAlignedNavigationTitle(with: "Workout")
+        setupCreateButton()
         
         bindEvent()
         setupTableView()
@@ -51,6 +52,14 @@ class WorkoutVC: UIViewController {
         contentView.didTapStartButton = { [weak self] in
             self?.didSendEventClosure?(.startEmptyWorkout)
         }
+    }
+    
+    private func setupCreateButton(){
+        let button = UIBarButtonItem(systemItem: .add, primaryAction: UIAction { [weak self] _ in
+            self?.didSendEventClosure?(.createTemplate)
+        })
+        button.accessibilityLabel = "New Template"
+        navigationItem.rightBarButtonItem = button
     }
     
     private func setupTableView(){

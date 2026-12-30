@@ -213,7 +213,8 @@ Editing reopens the session screen with an existing workout ID, and the timer co
 - **Home** lists all finished workouts, with edit, share (plain text) and delete. Delete removes the local and the cloud copy.
 - **Detail** shows the summary, the muscle split (share of completed sets per muscle) and the sets.
 - **Profile** shows user info, all-time totals, the five latest workouts, and a chart of volume, duration or sets over a week, a month or three months.
-- **Workout** tab starts an empty workout and lists the templates. Tapping one opens a preview (`TemplateDetail`) with **Start Workout** and delete, which removes the local and the cloud copy. Templates cannot be created in the app yet.
+- **Workout** tab starts an empty workout and lists the templates. Tapping one opens a preview (`TemplateDetail`) with **Start Workout**, edit and delete, which removes the local and the cloud copy. **+** creates a template.
+- **Template editor** (`TemplateEditor`) creates and edits: name, exercises, their order, set counts and rest times. It works on a draft, so nothing is stored before **Save**, which also marks the template for upload.
 
 ### Account
 

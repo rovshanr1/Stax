@@ -26,7 +26,7 @@ final class TemplateEmptyStateView: UIView {
     
     private let subtitleLabel: UILabel = {
         let label = UILabel()
-        label.text = "Your workout templates will appear here."
+        label.text = "Tap + to create one, or save a past workout as a template from its menu."
         label.font = .systemFont(ofSize: 15, weight: .regular)
         label.textColor = .secondaryLabel
         label.numberOfLines = 0

@@ -7,6 +7,7 @@ import UIKit
 
 enum TemplateDetailEvent{
     case startWorkout(WorkoutTemplateDomainModel)
+    case editTemplate(WorkoutTemplateDomainModel)
     case templateDeleted
     case dismiss
 }
@@ -42,6 +43,8 @@ final class TemplateDetailCoordinator: Coordinator{
         switch event {
         case .startWorkout(let template):
             showWorkoutSession(from: template)
+        case .editTemplate(let template):
+            showTemplateEditor(for: template)
         case .templateDeleted:
             // Leaving the screen sends .dismiss
             navigationController.popViewController(animated: true)
@@ -59,6 +62,19 @@ final class TemplateDetailCoordinator: Coordinator{
         
         childCoordinators.append(sessionCoordinator)
         sessionCoordinator.start()
+        
+        navigationController.present(modalNav, animated: true)
+    }
+    
+    private func showTemplateEditor(for template: WorkoutTemplateDomainModel) {
+        let modalNav = UINavigationController()
+        modalNav.modalPresentationStyle = .fullScreen
+        
+        let editorCoordinator = factory.makeTemplateEditorCoordinator(navigationController: modalNav, template: template)
+        editorCoordinator.finishDelegate = self
+        
+        childCoordinators.append(editorCoordinator)
+        editorCoordinator.start()
         
         navigationController.present(modalNav, animated: true)
     }

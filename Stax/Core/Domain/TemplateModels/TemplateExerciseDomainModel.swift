@@ -7,10 +7,10 @@ import Foundation
 
 nonisolated struct TemplateExerciseDomainModel: Hashable, Codable, Sendable {
     let id: String
-    let orderIndex: Int16
-    let setCount: Int16
+    var orderIndex: Int16
+    var setCount: Int16
     /// In seconds. Zero means no rest timer
-    let restTime: Double
+    var restTime: Double
     
     //relationships
     let exercise: ExerciseDomainModel?

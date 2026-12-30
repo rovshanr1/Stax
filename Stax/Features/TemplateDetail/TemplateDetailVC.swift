@@ -55,10 +55,13 @@ final class TemplateDetailVC: UIViewController {
     
     //MARK: - Setup
     private func setupMenu() {
+        let edit = UIAction(title: "Edit Template", image: UIImage(systemName: "pencil")) { [weak self] _ in
+            self?.viewModel.input.didTapEdit.send()
+        }
         let delete = UIAction(title: "Delete Template", image: UIImage(systemName: "trash"), attributes: .destructive) { [weak self] _ in
             self?.confirmDeletion()
         }
-        let item = UIBarButtonItem(image: UIImage(systemName: "ellipsis"), menu: UIMenu(children: [delete]))
+        let item = UIBarButtonItem(image: UIImage(systemName: "ellipsis"), menu: UIMenu(children: [edit, delete]))
         item.accessibilityLabel = "Template options"
         navigationItem.rightBarButtonItem = item
     }
@@ -92,6 +95,10 @@ final class TemplateDetailVC: UIViewController {
         
         viewModel.output.startWorkoutEvent
             .sink { [weak self] in self?.didSendEventClosure?(.startWorkout($0)) }
+            .store(in: &cancellables)
+        
+        viewModel.output.editTemplateEvent
+            .sink { [weak self] in self?.didSendEventClosure?(.editTemplate($0)) }
             .store(in: &cancellables)
         
         viewModel.output.templateDeletedEvent

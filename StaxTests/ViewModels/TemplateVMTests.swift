@@ -83,6 +83,16 @@ final class TemplateVMTests: XCTestCase {
         XCTAssertEqual(started, [push])
     }
 
+    func test_detail_edit_sendsTheTemplate() {
+        let sut = makeDetail()
+        var edited: [WorkoutTemplateDomainModel] = []
+        sut.output.editTemplateEvent.sink { edited.append($0) }.store(in: &cancellables)
+
+        sut.input.didTapEdit.send()
+
+        XCTAssertEqual(edited, [push])
+    }
+
     func test_detail_delete_removesLocalAndCloudCopy() async {
         let sut = makeDetail()
         var deletedCount = 0

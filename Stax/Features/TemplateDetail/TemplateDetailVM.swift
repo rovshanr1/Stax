@@ -10,6 +10,7 @@ final class TemplateDetailVM {
     //MARK: - I/O Structs
     struct Input{
         let didTapStart: PassthroughSubject<Void, Never>
+        let didTapEdit: PassthroughSubject<Void, Never>
         let deleteTemplate: PassthroughSubject<Void, Never>
     }
     
@@ -18,6 +19,7 @@ final class TemplateDetailVM {
         let countsText: CurrentValueSubject<String, Never>
         let exercises: CurrentValueSubject<[TemplateExercisePresentationItem], Never>
         let startWorkoutEvent: PassthroughSubject<WorkoutTemplateDomainModel, Never>
+        let editTemplateEvent: PassthroughSubject<WorkoutTemplateDomainModel, Never>
         let templateDeletedEvent: PassthroughSubject<Void, Never>
         let errorMessage: PassthroughSubject<String, Never>
     }
@@ -43,11 +45,12 @@ final class TemplateDetailVM {
         self.syncManager = syncManager
         self.syncService = syncService
         
-        self.input = .init(didTapStart: .init(), deleteTemplate: .init())
+        self.input = .init(didTapStart: .init(), didTapEdit: .init(), deleteTemplate: .init())
         self.output = .init(title: .init(""),
                             countsText: .init(""),
                             exercises: .init([]),
                             startWorkoutEvent: .init(),
+                            editTemplateEvent: .init(),
                             templateDeletedEvent: .init(),
                             errorMessage: .init())
         
@@ -67,6 +70,13 @@ final class TemplateDetailVM {
             .sink { [weak self] in
                 guard let self, let template = templateRepo.getTemplate(by: templateID) else { return }
                 output.startWorkoutEvent.send(template)
+            }
+            .store(in: &cancellables)
+        
+        input.didTapEdit
+            .sink { [weak self] in
+                guard let self, let template = templateRepo.getTemplate(by: templateID) else { return }
+                output.editTemplateEvent.send(template)
             }
             .store(in: &cancellables)
         

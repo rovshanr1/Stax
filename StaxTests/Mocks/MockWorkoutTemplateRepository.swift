@@ -11,6 +11,7 @@ import Combine
 final class MockWorkoutTemplateRepository: WorkoutTemplateRepositoryProtocol {
     let templatePublisher = CurrentValueSubject<[WorkoutTemplateDomainModel]?, Never>(nil)
     var stored: [WorkoutTemplateDomainModel] = []
+    var saveError: Error?
     var deleteError: Error?
 
     func fetchTemplates() { templatePublisher.send(stored) }
@@ -18,6 +19,7 @@ final class MockWorkoutTemplateRepository: WorkoutTemplateRepositoryProtocol {
     func getTemplate(by id: String) -> WorkoutTemplateDomainModel? { stored.first { $0.id == id } }
 
     func saveTemplate(_ template: WorkoutTemplateDomainModel) throws {
+        if let saveError { throw saveError }
         stored.removeAll { $0.id == template.id }
         stored.append(template)
         fetchTemplates()

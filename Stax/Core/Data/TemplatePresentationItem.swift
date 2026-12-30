@@ -19,3 +19,13 @@ nonisolated struct TemplateExercisePresentationItem: Hashable, Sendable{
     let setsText: String
     let restText: String?
 }
+
+nonisolated struct TemplateEditorPresentationItem: Hashable, Sendable{
+    let id: String
+    let exerciseName: String
+    let imageURL: String?
+    let setCount: Int
+    let restTime: Double
+    let isFirst: Bool
+    let isLast: Bool
+}

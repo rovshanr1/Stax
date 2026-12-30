@@ -13,6 +13,7 @@ protocol WorkoutCoordinatorFactory{
     
     func makeWorkoutSessionCoordinator(navigationController: UINavigationController, workoutId: String?) -> WorkoutSessionCoordinator
     func makeTemplateDetailCoordinator(navigationController: UINavigationController, templateID: String) -> TemplateDetailCoordinator
+    func makeTemplateEditorCoordinator(navigationController: UINavigationController, template: WorkoutTemplateDomainModel) -> TemplateEditorCoordinator
 }
 
 struct DefaultWorkoutModuleFactory: WorkoutCoordinatorFactory {
@@ -30,5 +31,10 @@ struct DefaultWorkoutModuleFactory: WorkoutCoordinatorFactory {
     func makeTemplateDetailCoordinator(navigationController: UINavigationController, templateID: String) -> TemplateDetailCoordinator {
         let factory = DefaultTemplateDetailFactory(dependency: dependency)
         return TemplateDetailCoordinator(navigationController: navigationController, factory: factory, templateID: templateID)
+    }
+    
+    func makeTemplateEditorCoordinator(navigationController: UINavigationController, template: WorkoutTemplateDomainModel) -> TemplateEditorCoordinator {
+        let factory = DefaultTemplateEditorFactory(dependency: dependency)
+        return TemplateEditorCoordinator(navigationController: navigationController, factory: factory, template: template)
     }
 }

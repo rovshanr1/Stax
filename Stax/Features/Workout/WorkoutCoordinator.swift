@@ -10,6 +10,7 @@ import UIKit
 enum WorkoutEvent{
     case startEmptyWorkout
     case presentTemplate(id: String)
+    case createTemplate
 }
 
 
@@ -48,6 +49,8 @@ final class WorkoutCoordinator: Coordinator{
             self.showActiveWorkout()
         case .presentTemplate(id: let id):
             self.showTemplateDetail(for: id)
+        case .createTemplate:
+            self.showTemplateEditor(for: WorkoutTemplateDomainModel())
         }
     }
     
@@ -68,6 +71,19 @@ final class WorkoutCoordinator: Coordinator{
         
         childCoordinators.append(sessionCoordionator)
         sessionCoordionator.start()
+        
+        navigationController.present(modalNav, animated: true)
+    }
+    
+    private func showTemplateEditor(for template: WorkoutTemplateDomainModel) {
+        let modalNav = UINavigationController()
+        modalNav.modalPresentationStyle = .fullScreen
+        
+        let editorCoordinator = factory.makeTemplateEditorCoordinator(navigationController: modalNav, template: template)
+        editorCoordinator.finishDelegate = self
+        
+        childCoordinators.append(editorCoordinator)
+        editorCoordinator.start()
         
         navigationController.present(modalNav, animated: true)
     }
