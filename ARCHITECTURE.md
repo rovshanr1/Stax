@@ -123,7 +123,7 @@ WorkoutTemplate 1 ──< TemplateExercise >── 1 Exercise
 | `Workout` | One session: name, date, duration, volume, sets, calories, description |
 | `WorkoutExercise` | An exercise within a workout, with a note and `orderIndex` |
 | `WorkoutSet` | Weight, reps, completion state and `orderIndex` |
-| `WorkoutTemplate` | A plan to start workouts from: name and creation date. Not reachable from the UI yet. |
+| `WorkoutTemplate` | A plan to start workouts from: name and creation date. |
 | `TemplateExercise` | An exercise within a template: set count, rest time and `orderIndex` |
 
 - The current model version is `Stax 2`. Never change a released version: add a new one, so existing installs migrate automatically. A build with an older model cannot open a migrated store and crashes at launch.
@@ -213,7 +213,7 @@ Editing reopens the session screen with an existing workout ID, and the timer co
 - **Home** lists all finished workouts, with edit, share (plain text) and delete. Delete removes the local and the cloud copy.
 - **Detail** shows the summary, the muscle split (share of completed sets per muscle) and the sets.
 - **Profile** shows user info, all-time totals, the five latest workouts, and a chart of volume, duration or sets over a week, a month or three months.
-- **Workout** tab has a working start button. The list below it is placeholder content, and `WorkoutViewModel` is empty.
+- **Workout** tab starts an empty workout and lists the templates. Tapping one opens a preview (`TemplateDetail`) with **Start Workout** and delete, which removes the local and the cloud copy. Templates cannot be created in the app yet.
 
 ### Account
 

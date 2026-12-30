@@ -9,6 +9,7 @@ import UIKit
 
 enum WorkoutEvent{
     case startEmptyWorkout
+    case presentTemplate(id: String)
 }
 
 
@@ -30,7 +31,7 @@ final class WorkoutCoordinator: Coordinator{
     
     
     func start() {
-        let workoutVC = WorkoutVC()
+        let workoutVC = factory.makeWorkoutVC()
         
         workoutVC.didSendEventClosure = {[weak self] event in
             self?.handle(event)
@@ -45,7 +46,17 @@ final class WorkoutCoordinator: Coordinator{
         switch event{
         case .startEmptyWorkout:
             self.showActiveWorkout()
+        case .presentTemplate(id: let id):
+            self.showTemplateDetail(for: id)
         }
+    }
+    
+    private func showTemplateDetail(for id: String){
+        let detailCoordinator = factory.makeTemplateDetailCoordinator(navigationController: navigationController, templateID: id)
+        detailCoordinator.finishDelegate = self
+        
+        childCoordinators.append(detailCoordinator)
+        detailCoordinator.start()
     }
     
     private func showActiveWorkout(){

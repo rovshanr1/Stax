@@ -19,6 +19,7 @@ protocol AppDependencies{
     var sharedExerciseDefRepo: ExerciseRepositoryProtocol { get }
     var sharedSessionService: SessionServiceProtocol { get }
     var sharedSyncManager: SyncManager {get}
+    var sharedTemplateRepo: WorkoutTemplateRepositoryProtocol { get }
     var shareService: WorkoutShareServiceProtocol { get }
 }
 

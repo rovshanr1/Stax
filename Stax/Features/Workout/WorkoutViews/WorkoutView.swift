@@ -15,9 +15,12 @@ class WorkoutView: UIView {
         let tableView = UITableView()
         tableView.backgroundColor = .clear
         tableView.separatorStyle = .none
-        tableView.register(WorkoutTableViewCell.self, forCellReuseIdentifier: WorkoutTableViewCell.reuseIdentifier)
+        tableView.sectionHeaderTopPadding = 0
+        tableView.register(TemplateTableViewCell.self, forCellReuseIdentifier: TemplateTableViewCell.reuseIdentifier)
         return tableView
     }()
+
+    private let emptyStateView = TemplateEmptyStateView()
 
    override init(frame: CGRect) {
        super.init(frame: frame)
@@ -45,5 +48,9 @@ class WorkoutView: UIView {
         tableView.snp.makeConstraints { (make) in
             make.edges.equalToSuperview()
         }
+    }
+    
+    func showEmptyState(_ isEmpty: Bool) {
+        tableView.backgroundView = isEmpty ? emptyStateView : nil
     }
 }

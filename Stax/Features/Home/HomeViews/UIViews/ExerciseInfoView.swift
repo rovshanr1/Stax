@@ -71,7 +71,9 @@ final class ExerciseInfoView: UIView {
         }else{
             self.exerciseImage.contentMode = .center
             let configuration = UIImage.SymbolConfiguration(pointSize: 16, weight: .regular)
-            self.exerciseImage.image = UIImage(systemName: "dumbbell.fill", withConfiguration: configuration)
+            // Symbols carry alignment insets that would make the circle oval
+            self.exerciseImage.image = UIImage(systemName: "dumbbell.fill", withConfiguration: configuration)?
+                .withAlignmentRectInsets(.zero)
             self.exerciseImage.tintColor = .systemGray
             
         }
