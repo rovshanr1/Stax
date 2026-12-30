@@ -33,7 +33,7 @@ Two git-ignored files must exist locally:
 | File | Purpose |
 | --- | --- |
 | `Stax/GoogleService-Info.plist` | Firebase configuration |
-| `Stax/Support/Key.xcconfig` | Defines `IMAGEKIT_PUBLIC_KEY` and `IMAGEKIT_PUBLIC_URL`, read through `Info.plist` by `Secrets.swift` |
+| `Stax/Support/Key.xcconfig` | Defines `IMAGEKIT_PUBLIC_KEY` and `IMAGEKIT_PUBLIC_URL`, read through `Info.plist` by `Secrets.swift`. In xcconfig files `//` starts a comment, so write the URL as `https:/$()/host/path` |
 
 Command-line build:
 
@@ -227,7 +227,6 @@ Found by reading the code on 2026-12-29 unless marked otherwise. Confirm each on
 **Configuration and cleanup**
 
 - `ChangeEmailVM` builds `NSPredicate(format: "SELF MATCHES %@")` without its argument and ignores the result. It is unused code that reads a missing argument; it did not crash in tests, but should be removed.
-- `Info.plist` uses `($IMAGEKIT_PUBLIC_KEY)` instead of `$(IMAGEKIT_PUBLIC_KEY)`, and the same for the URL. Confirmed in a build: the values arrive wrapped in parentheses. The URL is also cut to 8 characters, consistent with `//` starting a comment in xcconfig files. The effect on uploads is untested.
 - `DataSeeder` accepts a `seedURL` but ignores it and always loads the bundled file.
 - `isAccountDeletionPending` is written but never read, and is not cleared if deletion fails.
 - After logout, `SceneDelegate` still saves the old persistence controller when entering the background.
