@@ -5,6 +5,7 @@
 
 import XCTest
 import CoreData
+import Combine
 @testable import Stax
 
 @MainActor
@@ -40,6 +41,7 @@ final class SyncManagerTests: XCTestCase {
     }
 
     override func tearDown() async throws {
+        cancellables.removeAll()
         sut = nil
         defaults.removePersistentDomain(forName: suiteName)
         defaults = nil
@@ -140,28 +142,110 @@ final class SyncManagerTests: XCTestCase {
         return workout
     }
 
-    func test_upload_success_leavesNothingWaiting() async throws {
-        try await sut.upload(try saveLocally("Push"))
+    private var statuses: [UploadStatus] = []
+    private var cancellables = Set<AnyCancellable>()
 
+    private func recordStatuses() {
+        statuses = []
+        sut.uploadStatusPublisher.sink { [weak self] in self?.statuses.append($0) }.store(in: &cancellables)
+    }
+
+    func test_upload_success_leavesNothingWaiting() async throws {
+        sut.markForUpload(workoutID: try saveLocally("Push").id)
+        recordStatuses()
+
+        _ = await sut.uploadPendingWorkouts()
         let waiting = await sut.uploadPendingWorkouts()
 
         XCTAssertEqual(waiting, 0)
         XCTAssertEqual(cloud.syncedWorkouts.map(\.name), ["Push"], "It must not be uploaded again")
+        XCTAssertEqual(statuses, [.idle, .uploading, .idle])
     }
 
     func test_upload_failure_isRetriedAfterRelaunch() async throws {
-        let workout = try saveLocally("Push")
+        sut.markForUpload(workoutID: try saveLocally("Push").id)
         cloud.syncError = TestError()
-        do { try await sut.upload(workout); XCTFail("The failure must reach the caller") } catch {}
+        recordStatuses()
         let waitingWhileFailing = await sut.uploadPendingWorkouts()
         XCTAssertEqual(waitingWhileFailing, 1)
+        XCTAssertEqual(statuses, [.idle, .uploading, .waiting(1)])
 
         cloud.syncError = nil
         sut = makeSUT()
         let waiting = await sut.uploadPendingWorkouts()
 
         XCTAssertEqual(waiting, 0)
-        XCTAssertEqual(cloud.syncedWorkouts.map(\.id), [workout.id, workout.id, workout.id])
+        XCTAssertEqual(cloud.syncedWorkouts.count, 2)
+    }
+
+    /// The upload in progress carries the old version, so its success must not hide the new one
+    func test_upload_workoutChangedMeanwhile_isUploadedAgain() async throws {
+        let id = try saveLocally("Old").id
+        cloud.syncDelay = 0.1
+        sut.markForUpload(workoutID: id)
+        async let waiting = sut.uploadPendingWorkouts()
+        await waitUntil { self.cloud.syncedWorkouts.count == 1 }
+
+        workoutRepo.fetch(by: id)?.name = "New"
+        sut.markForUpload(workoutID: id)
+
+        let left = await waiting
+        XCTAssertEqual(left, 0)
+        XCTAssertEqual(cloud.syncedWorkouts.map(\.name), ["Old", "New"])
+    }
+
+    func test_upload_calledTwice_runsOnce() async throws {
+        sut.markForUpload(workoutID: try saveLocally("Push").id)
+        cloud.syncDelay = 0.05
+
+        async let first = sut.uploadPendingWorkouts()
+        async let second = sut.uploadPendingWorkouts()
+        let results = await [first, second]
+
+        XCTAssertEqual(results, [0, 0])
+        XCTAssertEqual(cloud.syncedWorkouts.count, 1)
+    }
+
+    /// The open session may still change or be discarded
+    func test_upload_heldWorkout_waitsUntilReleased() async throws {
+        let id = try saveLocally("Open").id
+        sut.markForUpload(workoutID: id)
+        sut.holdUpload(of: id)
+
+        let whileOpen = await sut.uploadPendingWorkouts()
+        XCTAssertEqual(whileOpen, 1)
+        XCTAssertTrue(cloud.syncedWorkouts.isEmpty)
+
+        sut.holdUpload(of: nil)
+        let afterwards = await sut.uploadPendingWorkouts()
+        XCTAssertEqual(afterwards, 0)
+        XCTAssertEqual(cloud.syncedWorkouts.map(\.name), ["Open"])
+    }
+
+    /// Firestore sends queued writes by itself once the connection is back
+    func test_upload_answerAfterTimeout_clearsTheWarning() async throws {
+        sut = makeSUT(uploadTimeout: 0.05)
+        cloud.syncDelay = 0.3
+        sut.markForUpload(workoutID: try saveLocally("Push").id)
+        recordStatuses()
+
+        let waiting = await sut.uploadPendingWorkouts()
+        XCTAssertEqual(waiting, 1)
+        await waitUntil { self.statuses.last == .idle }
+
+        XCTAssertEqual(statuses, [.idle, .uploading, .waiting(1), .idle])
+    }
+
+    func test_cancelUpload_clearsTheWarning() async throws {
+        let id = try saveLocally("Push").id
+        cloud.syncError = TestError()
+        sut.markForUpload(workoutID: id)
+        _ = await sut.uploadPendingWorkouts()
+        recordStatuses()
+
+        sut.cancelUpload(workoutID: id)
+
+        XCTAssertEqual(statuses, [.waiting(1), .idle])
     }
 
     func test_uploadPending_oneFailure_stillTriesTheOthers() async throws {

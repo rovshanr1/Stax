@@ -43,6 +43,7 @@ final class ProfileVM{
     private let shareService: WorkoutShareServiceProtocol
     private let syncService: FirebaseSyncServiceInterface
     private let userManager: UserManager
+    private let syncManager: SyncManagerInterface
     
     
     
@@ -51,6 +52,7 @@ final class ProfileVM{
          workoutRepo: WorkoutRepositoryProtocol,
          chartService: MonthlyChartServiceProtocol = MonthlyChartService(),
          shareService: WorkoutShareServiceProtocol = WorkoutTextShareService(),
+         syncManager: SyncManagerInterface,
          syncService: FirebaseSyncServiceInterface = FirebaseSyncService(),
          userManger: UserManager
     ){
@@ -59,6 +61,7 @@ final class ProfileVM{
         self.workoutRepo = workoutRepo
         self.chartService = chartService
         self.shareService = shareService
+        self.syncManager = syncManager
         self.syncService = syncService
         self.userManager = userManger
         
@@ -134,6 +137,7 @@ final class ProfileVM{
             .sink { [weak self] id in
                 guard let self else {return}
                 workoutRepo.deleteWorkout(by: id)
+                syncManager.cancelUpload(workoutID: id)
                 self.deleteWorkout(withId: id)
             }
             .store(in: &cancellables)

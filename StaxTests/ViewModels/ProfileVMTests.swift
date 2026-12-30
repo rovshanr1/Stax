@@ -14,6 +14,7 @@ final class ProfileVMTests: XCTestCase {
     private var users: MockUserService!
     private var workouts: MockWorkoutRepository!
     private var cloud: MockFirebaseSyncService!
+    private var syncManager: MockSyncManager!
     private var images: MockImageKitService!
     private var share: MockWorkoutShareService!
     private var userManager: UserManager!
@@ -26,6 +27,7 @@ final class ProfileVMTests: XCTestCase {
         users = MockUserService()
         workouts = MockWorkoutRepository()
         cloud = MockFirebaseSyncService()
+        syncManager = MockSyncManager()
         images = MockImageKitService()
         share = MockWorkoutShareService()
         userManager = UserManager()
@@ -36,6 +38,7 @@ final class ProfileVMTests: XCTestCase {
         userManager = nil
         share = nil
         images = nil
+        syncManager = nil
         cloud = nil
         workouts = nil
         users = nil
@@ -45,7 +48,7 @@ final class ProfileVMTests: XCTestCase {
     //MARK: - Profile
     private func makeProfile() -> ProfileVM {
         ProfileVM(userService: users, workoutRepo: workouts, shareService: share,
-                  syncService: cloud, userManger: userManager)
+                  syncManager: syncManager, syncService: cloud, userManger: userManager)
     }
 
     func test_profile_load_publishesUserAndFetchesWorkouts() async {
@@ -98,6 +101,7 @@ final class ProfileVMTests: XCTestCase {
 
         XCTAssertEqual(workouts.capturedDeletedWorkoutID, "W1")
         XCTAssertEqual(cloud.deletedWorkoutIDs, ["W1"])
+        XCTAssertEqual(syncManager.cancelledIDs, ["W1"])
     }
 
     func test_profile_share_publishesText() {

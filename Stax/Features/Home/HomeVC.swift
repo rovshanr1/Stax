@@ -116,6 +116,23 @@ class HomeVC: UIViewController {
             }
             .store(in: &cancellables)
         
+        vm.output.uploadStatus
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] status in
+                self?.contentView.configureUploadStatus(status)
+            }
+            .store(in: &cancellables)
+        
+        contentView.uploadStatusView.retryButtonTapped = { [weak self] in
+            self?.vm.input.retryUpload.send()
+        }
+        
+        NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)
+            .sink { [weak self] _ in
+                self?.vm.input.retryUpload.send()
+            }
+            .store(in: &cancellables)
+        
         vm.output.showShareSheet
             .receive(on: DispatchQueue.main)
             .sink { [weak self] text in

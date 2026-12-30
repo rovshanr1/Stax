@@ -24,6 +24,7 @@ struct DefaultProfileModuleFactory: ProfileCoordinatorFactory {
     func makeProfileViewController() -> ProfileVC {
         let vm = ProfileVM(
             workoutRepo: dependency.sharedWorkoutRepo,
+            syncManager: dependency.sharedSyncManager,
             userManger: dependency.userManager)
         
         return ProfileVC(viewModel: vm)

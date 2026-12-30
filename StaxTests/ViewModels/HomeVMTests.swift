@@ -15,6 +15,7 @@ final class HomeVMTests: XCTestCase {
     var mockWorkoutRepository: MockWorkoutRepository!
     var mockWorkoutShareService: MockWorkoutShareService!
     var mockFirebaseService: MockFirebaseSyncService!
+    var mockSyncManager: MockSyncManager!
     
     var cancellables: Set<AnyCancellable>!
     
@@ -33,11 +34,13 @@ final class HomeVMTests: XCTestCase {
         mockWorkoutRepository = MockWorkoutRepository()
         mockWorkoutShareService = MockWorkoutShareService()
         mockFirebaseService = MockFirebaseSyncService()
+        mockSyncManager = MockSyncManager()
         
         cancellables = []
         
         sut = HomeVM(workoutRepo: mockWorkoutRepository,
                      shareService: mockWorkoutShareService,
+                     syncManager: mockSyncManager,
                      synService: mockFirebaseService)
         
         mockWorkoutRepository.stubbedWorkoutToReturn = mockWorkoutDM
@@ -51,6 +54,7 @@ final class HomeVMTests: XCTestCase {
         mockWorkoutRepository = nil
         mockWorkoutShareService = nil
         mockFirebaseService = nil
+        mockSyncManager = nil
         cancellables = nil
         try await super.tearDown()
     }
@@ -61,6 +65,25 @@ final class HomeVMTests: XCTestCase {
         sut.input.deleteWorkout.send(id)
         
         XCTAssertEqual(mockWorkoutRepository.capturedDeletedWorkoutID, id, "Repository should be called with the correct workout ID")
+    }
+    
+    func test_deleteWorkout_cancelsItsUpload() {
+        sut.input.deleteWorkout.send("ABC-123")
+        
+        XCTAssertEqual(mockSyncManager.cancelledIDs, ["ABC-123"])
+    }
+    
+    func test_uploadStatus_isForwarded() {
+        for status in [UploadStatus.uploading, .waiting(2), .idle] {
+            mockSyncManager.uploadStatus.send(status)
+            XCTAssertEqual(sut.output.uploadStatus.value, status)
+        }
+    }
+    
+    func test_retryUpload_triesWaitingWorkouts() async {
+        sut.input.retryUpload.send()
+        
+        await waitUntil { self.mockSyncManager.log.calls == ["uploadPending"] }
     }
     
     func test_shareWorkout_invokesShareServiceWithCorrectID(){

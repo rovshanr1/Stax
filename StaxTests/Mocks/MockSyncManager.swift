@@ -4,20 +4,24 @@
 //
 
 import Foundation
+import Combine
 @testable import Stax
 
 @MainActor
 final class MockSyncManager: SyncManagerInterface {
     var restoreResult = SyncRestoreResult(restoredWorkouts: 0, skippedWorkouts: 0, missingExerciseDefinitions: 0)
     var restoreError: Error?
-    var uploadError: Error?
+    let uploadStatus = CurrentValueSubject<UploadStatus, Never>(.idle)
+    var uploadStatusPublisher: AnyPublisher<UploadStatus, Never> { uploadStatus.eraseToAnyPublisher() }
     var pendingCount = 0
     var onUploadPending: (() -> Void)?
     var log = CallLog()
 
     private(set) var restored: [[WorkoutDomainModel]] = []
     private(set) var markedIDs: [String] = []
-    private(set) var uploaded: [WorkoutDomainModel] = []
+    private(set) var cancelledIDs: [String] = []
+    private(set) var heldIDs: [String?] = []
+    var uploadDelay: TimeInterval = 0
 
     func restoreWorkouts(_ cloudWorkouts: [WorkoutDomainModel]) throws -> SyncRestoreResult {
         restored.append(cloudWorkouts)
@@ -27,14 +31,13 @@ final class MockSyncManager: SyncManagerInterface {
 
     func markForUpload(workoutID: String) { markedIDs.append(workoutID) }
 
-    func upload(_ workout: WorkoutDomainModel) async throws {
-        uploaded.append(workout)
-        if let uploadError { throw uploadError }
-    }
+    func cancelUpload(workoutID: String) { cancelledIDs.append(workoutID) }
+    func holdUpload(of workoutID: String?) { heldIDs.append(workoutID) }
 
     func uploadPendingWorkouts() async -> Int {
         log.add("uploadPending")
         onUploadPending?()
+        if uploadDelay > 0 { try? await Task.sleep(for: .seconds(uploadDelay)) }
         return pendingCount
     }
 }

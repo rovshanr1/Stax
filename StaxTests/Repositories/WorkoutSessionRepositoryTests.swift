@@ -20,6 +20,8 @@ final class WorkoutSessionRepositoryTests: XCTestCase {
     private var workoutRepo: DataRepository<Workout>!
     private var defaults: UserDefaults!
     private var suiteName: String!
+    private var cloud: MockFirebaseSyncService!
+    private var syncManager: SyncManager!
     private var sut: WorkoutSessionRepository!
 
     private var cancellables = Set<AnyCancellable>()
@@ -41,16 +43,19 @@ final class WorkoutSessionRepositoryTests: XCTestCase {
         suiteName = "WorkoutSessionRepositoryTests-\(UUID().uuidString)"
         defaults = UserDefaults(suiteName: suiteName)
 
+        cloud = MockFirebaseSyncService()
+        syncManager = SyncManager(workoutRepo: workoutRepo,
+                                  exerciseRepo: exerciseRepo,
+                                  setRepo: setRepo,
+                                  exercise: baseRepo,
+                                  firebaseSyncService: cloud,
+                                  userDefaults: defaults)
+
         sut = WorkoutSessionRepository(baseExerciseRepo: baseRepo,
                                        exerciseRepo: exerciseRepo,
                                        workoutSets: setRepo,
                                        workoutRepo: workoutRepo,
-                                       syncManager: SyncManager(workoutRepo: workoutRepo,
-                                                                exerciseRepo: exerciseRepo,
-                                                                setRepo: setRepo,
-                                                                exercise: baseRepo,
-                                                                firebaseSyncService: MockFirebaseSyncService(),
-                                                                userDefaults: defaults),
+                                       syncManager: syncManager,
                                        userDefaults: defaults)
 
         sut.exercisesPublisher
@@ -65,6 +70,8 @@ final class WorkoutSessionRepositoryTests: XCTestCase {
     override func tearDown() async throws {
         cancellables.removeAll()
         sut = nil
+        syncManager = nil
+        cloud = nil
         defaults.removePersistentDomain(forName: suiteName)
         defaults = nil
         workoutRepo = nil
@@ -112,6 +119,25 @@ final class WorkoutSessionRepositoryTests: XCTestCase {
         sut.finishWorkout(duration: 600)
 
         XCTAssertEqual(defaults.stringArray(forKey: UserDefaultsKeys.workoutsPendingUpload), [id])
+    }
+
+    /// Otherwise a workout discarded on the summary screen would stay in the cloud
+    func test_openSession_isNotUploadedBeforeItEnds() async {
+        let bench = makeBaseExercise(name: "Bench Press")
+        let editedID = seedWorkout(base: bench, sets: [(80, 8, true)]).id!.uuidString
+
+        for id in [nil, editedID] {
+            _ = sut.setupSession(workoutID: id)
+            sut.finishWorkout(duration: 600)
+            _ = await syncManager.uploadPendingWorkouts()
+            XCTAssertTrue(cloud.syncedWorkouts.isEmpty)
+
+            sut.cancelWorkoutSession()
+            await waitUntil { self.sut.currentWorkoutID == nil }
+        }
+
+        _ = await syncManager.uploadPendingWorkouts()
+        XCTAssertEqual(cloud.syncedWorkouts.map(\.duration), [3600], "Only the restored original")
     }
 
     func test_cancel_newWorkout_deletesDraftAndResetsState() async {

@@ -86,6 +86,7 @@ final class WorkoutSessionRepository: SessionServiceProtocol{
         if let id = workoutID, let existingWorkout = workoutRepo.fetch(by: id) {
             self.currentWorkout = existingWorkout
             setOriginalWorkout(existingWorkout.toDomain())
+            syncManager.holdUpload(of: id)
             
             for case let workoutExercise as WorkoutExercise in existingWorkout.workoutExercises ?? [] {
                 guard let baseExercise = workoutExercise.exercise else { continue }
@@ -105,6 +106,7 @@ final class WorkoutSessionRepository: SessionServiceProtocol{
         newWorkout.date = Date()
         
         self.currentWorkout = newWorkout
+        syncManager.holdUpload(of: newWorkout.id?.uuidString)
         
         self.notifyUI()
         return (newWorkout.id?.uuidString ?? "" , 0)
@@ -172,6 +174,7 @@ final class WorkoutSessionRepository: SessionServiceProtocol{
     private func resetState(){
         currentWorkout = nil
         setOriginalWorkout(nil)
+        syncManager.holdUpload(of: nil)
         cachedPreviousSets.removeAll()
         exercisesSubject.send([])
         sessionStatsSubject.send((volume: 0, sets: 0))

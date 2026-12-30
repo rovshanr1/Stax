@@ -15,12 +15,14 @@ final class HomeVM {
         let viewDidLoad: PassthroughSubject<Void, Never>
         let deleteWorkout: PassthroughSubject<String, Never>
         let shareWorkout: PassthroughSubject<String, Never>
+        let retryUpload: PassthroughSubject<Void, Never>
     }
     
     ///Output: "Data" to VC (Data Streams)
     struct Output{
         let workouts: CurrentValueSubject<[HomeWorkoutPresentationItem]?, Never>
         let showShareSheet: PassthroughSubject<String, Never>
+        let uploadStatus: CurrentValueSubject<UploadStatus, Never>
     }
     
     //MARK: - Properties
@@ -30,24 +32,27 @@ final class HomeVM {
     //Repositorys & Services
     private let workoutRepo: WorkoutRepositoryProtocol
     private let shareService: WorkoutShareServiceProtocol
+    private let syncManager: SyncManagerInterface
     private let syncService: FirebaseSyncServiceInterface
 
     
     //Combine
     private var cancellables = Set<AnyCancellable>()
     
-    init(workoutRepo: WorkoutRepositoryProtocol, shareService: WorkoutShareServiceProtocol, synService: FirebaseSyncServiceInterface = FirebaseSyncService()){
+    init(workoutRepo: WorkoutRepositoryProtocol, shareService: WorkoutShareServiceProtocol, syncManager: SyncManagerInterface, synService: FirebaseSyncServiceInterface = FirebaseSyncService()){
         self.workoutRepo = workoutRepo
         self.shareService = shareService
+        self.syncManager = syncManager
         self.syncService = synService
         
         self.input = .init(viewDidLoad: .init(),
                            deleteWorkout: .init(),
-                           shareWorkout: .init()
+                           shareWorkout: .init(),
+                           retryUpload: .init()
         )
         self.output = .init(workouts: .init(nil),
-                            showShareSheet: .init()
-            
+                            showShareSheet: .init(),
+                            uploadStatus: .init(.idle)
         )
         
         transform()
@@ -66,6 +71,7 @@ final class HomeVM {
             .sink { [weak self] id in
                 guard let self else { return }
                 workoutRepo.deleteWorkout(by: id)
+                syncManager.cancelUpload(workoutID: id)
                 
                 self.deleteWorkout(withId: id)
                 
@@ -77,6 +83,17 @@ final class HomeVM {
                 guard  let workoutDomain = self.workoutRepo.getWorkout(by: id) else {return}
                 let shareText = self.shareService.generateShareText(from: workoutDomain)
                 self.output.showShareSheet.send(shareText)
+            }
+            .store(in: &cancellables)
+        input.retryUpload
+            .sink { [weak self] in
+                guard let self else { return }
+                Task { [syncManager] in await syncManager.uploadPendingWorkouts() }
+            }
+            .store(in: &cancellables)
+        syncManager.uploadStatusPublisher
+            .sink { [weak self] status in
+                self?.output.uploadStatus.send(status)
             }
             .store(in: &cancellables)
     }

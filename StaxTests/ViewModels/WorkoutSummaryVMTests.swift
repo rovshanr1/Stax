@@ -92,7 +92,7 @@ final class WorkoutSummaryVMTests: XCTestCase {
         XCTAssertEqual(repository.finalizeCalls.map(\.id), ["W1"])
         XCTAssertEqual(repository.finalizeCalls.first?.title, "Push Day")
         XCTAssertEqual(repository.finalizeCalls.first?.description, "Good")
-        XCTAssertEqual(syncManager.uploaded.map(\.name), ["Push Day"])
+        await waitUntil { self.syncManager.log.calls == ["uploadPending"] }
         XCTAssertTrue(health.savedDurations.isEmpty, "Apple Health sync is off")
         XCTAssertTrue(warnings.isEmpty)
     }
@@ -115,20 +115,21 @@ final class WorkoutSummaryVMTests: XCTestCase {
         sut.input.saveWorkout.send()
         await waitUntil { !self.warnings.isEmpty }
 
-        XCTAssertTrue(syncManager.uploaded.isEmpty)
+        XCTAssertTrue(syncManager.log.calls.isEmpty)
+        XCTAssertTrue(syncManager.heldIDs.isEmpty)
         XCTAssertTrue(health.savedDurations.isEmpty)
         XCTAssertEqual(finishedCount, 0)
     }
 
-    func test_save_cloudFailure_warnsButContinues() async {
-        syncManager.uploadError = TestError()
-        preferences.isHealthKitSyncEnabled = true
+    func test_save_doesNotWaitForUpload() async {
+        syncManager.uploadDelay = 60
 
         sut.input.saveWorkout.send()
-        await waitUntil { self.finishedCount == 1 }
+        await waitUntil { self.finishedCount == 1 && self.syncManager.log.calls == ["uploadPending"] }
 
-        XCTAssertEqual(warnings.count, 1)
-        XCTAssertEqual(health.savedDurations, [3600])
+        XCTAssertEqual(syncManager.markedIDs, ["W1"])
+        XCTAssertEqual(syncManager.heldIDs, [nil], "The saved workout may be uploaded now")
+        XCTAssertTrue(warnings.isEmpty)
     }
 
     /// Health needs the start time, and the ID lets it replace the entry when the workout is edited
@@ -153,7 +154,7 @@ final class WorkoutSummaryVMTests: XCTestCase {
         await waitUntil { self.finishedCount == 1 }
 
         XCTAssertEqual(warnings.count, 1)
-        XCTAssertEqual(syncManager.uploaded.count, 1)
+        XCTAssertEqual(syncManager.markedIDs, ["W1"])
     }
 
     /// Only the session knows whether to delete a new workout or restore an edited one
