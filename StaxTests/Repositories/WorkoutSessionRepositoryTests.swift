@@ -417,6 +417,17 @@ final class WorkoutSessionRepositoryTests: XCTestCase {
         XCTAssertEqual(exercises[0].workoutSets[0].previous, "90kg x 5")
     }
 
+    func test_previousSets_areShownWhileEditing_fromEarlierWorkoutOnly() {
+        let bench = makeBaseExercise(name: "Bench Press")
+        seedWorkout(base: bench, daysAgo: 10, sets: [(60, 10, true)])
+        let edited = seedWorkout(base: bench, daysAgo: 5, sets: [(70, 8, true)])
+        seedWorkout(base: bench, daysAgo: 1, sets: [(90, 5, true)])
+
+        _ = sut.setupSession(workoutID: edited.id!.uuidString)
+
+        XCTAssertEqual(exercises[0].workoutSets[0].previous, "60kg x 10")
+    }
+
     func test_previousSets_areAlsoLoadedOnReplace() async {
         let bench = makeBaseExercise(name: "Bench Press")
         let squat = makeBaseExercise(name: "Squat")
