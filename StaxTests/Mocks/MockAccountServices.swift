@@ -20,6 +20,7 @@ final class MockAuthService: AuthServiceProtocol {
     private(set) var passwordChanges: [[String]] = []
     private(set) var emailChanges: [String] = []
     private(set) var nameChanges: [String] = []
+    private(set) var passwordResets: [String] = []
     private(set) var reauthenticationPasswords: [String] = []
 
     func register(name: String, email: String, password: String, profileImage: String?, completion: @escaping (Result<UserModel, Error>) -> Void) {
@@ -43,6 +44,10 @@ final class MockAuthService: AuthServiceProtocol {
         emailChanges.append(email)
         if let updateError { throw updateError }
     }
+    func sendPasswordReset(email: String) async throws {
+        passwordResets.append(email)
+        if let updateError { throw updateError }
+    }
     func changeUserName(newName: String) async throws {
         nameChanges.append(newName)
         if let updateError { throw updateError }
@@ -63,7 +68,6 @@ final class MockUserService: UserServiceProtocol {
 
     private(set) var savedUsers: [UserModel] = []
     private(set) var profileUpdates: [[String?]] = []
-    private(set) var emailUpdates: [String] = []
     private(set) var nameUpdates: [String] = []
 
     func saveUser(user: UserModel, completion: @escaping (Result<Void, Error>) -> Void) {
@@ -74,10 +78,6 @@ final class MockUserService: UserServiceProtocol {
 
     func updateUserProfile(name: String, bio: String, imageURL: String?) async throws {
         profileUpdates.append([name, bio, imageURL])
-        if let updateError { throw updateError }
-    }
-    func updateEmail(email: String) async throws {
-        emailUpdates.append(email)
         if let updateError { throw updateError }
     }
     func updateUserName(name: String) async throws {

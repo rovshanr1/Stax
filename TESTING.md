@@ -126,6 +126,7 @@ Do not investigate these again.
   - A workout whose upload failed was never tried again and was lost on logout.
   - Apple Health recorded sessions one duration too early. Replacing the entry after an edit was checked once against real HealthKit in the simulator; no test covers it.
   - Turning Apple Health on in Settings was never stored.
+  - Changing the email replaced the stored address before the user confirmed the new one.
 - **Restored:** the 7 mapper tests, which commit `907a255` had deleted without mentioning it.
 - **Merged `dev` into `test`:** app code was taken from `dev`, because every app change on `test` already existed there in the same or a newer form.
 - **Open question:** editing a workout shows `-` for previous values. No test covers this, because it is not decided whether it is intended. Ask the owner before changing it.

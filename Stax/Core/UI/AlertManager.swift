@@ -33,9 +33,12 @@ final class AlertManager{
     static func showErrorAlert(on vc: UIViewController,
                                title: String = "Opps!",
                                message: String,
-                               buttonTitle: String = "OK"){
+                               buttonTitle: String = "OK",
+                               action: (() -> Void)? = nil){
         let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
-        let okAction = UIAlertAction(title: buttonTitle, style: .default, handler: nil)
+        let okAction = UIAlertAction(title: buttonTitle, style: .default) { _ in
+            action?()
+        }
         
         alert.addAction(okAction)
         

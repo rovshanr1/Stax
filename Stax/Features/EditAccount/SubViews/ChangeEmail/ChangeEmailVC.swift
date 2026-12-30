@@ -60,7 +60,14 @@ class ChangeEmailVC: UIViewController {
         viewModel.output.saveCompletion
             .receive(on: DispatchQueue.main)
             .sink { [weak self] result in
-                self?.onFinish?()
+                guard let self else { return }
+                AlertManager.showErrorAlert(
+                    on: self,
+                    title: "Check Your Email",
+                    message: "We sent a confirmation link to your new address. Your email changes after you open it. You may then need to log in again."
+                ) { [weak self] in
+                    self?.onFinish?()
+                }
             }
             .store(in: &cancellables)
         

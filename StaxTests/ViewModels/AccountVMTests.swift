@@ -41,7 +41,7 @@ final class AccountVMTests: XCTestCase {
 
     //MARK: - Email
     private func makeEmail() -> ChangeEmailVM {
-        ChangeEmailVM(authService: auth, userService: users, userManager: userManager)
+        ChangeEmailVM(authService: auth, userManager: userManager)
     }
 
     func test_email_button_needsNewValidAddress() {
@@ -52,7 +52,8 @@ final class AccountVMTests: XCTestCase {
         }
     }
 
-    func test_email_save_updatesAuthCloudAndLocalUser() async {
+    /// Firebase changes the address only after the user opens the link in the email
+    func test_email_save_sendsLinkAndKeepsOldAddress() async {
         let sut = makeEmail()
         let log = record(saved: sut.output.saveCompletion, error: sut.output.errorMessage)
         sut.input.emailChanged.send(" new@b.co ")
@@ -62,8 +63,7 @@ final class AccountVMTests: XCTestCase {
 
         XCTAssertEqual(log.calls, ["saved"])
         XCTAssertEqual(auth.emailChanges, ["new@b.co"])
-        XCTAssertEqual(users.emailUpdates, ["new@b.co"])
-        XCTAssertEqual(userManager.currentUser?.email, "new@b.co")
+        XCTAssertEqual(userManager.currentUser?.email, "old@b.co")
         XCTAssertFalse(sut.output.isLoading.value)
     }
 
@@ -77,7 +77,6 @@ final class AccountVMTests: XCTestCase {
         await waitUntil { !log.calls.isEmpty }
 
         XCTAssertEqual(log.calls, ["error Test error"])
-        XCTAssertTrue(users.emailUpdates.isEmpty)
         XCTAssertEqual(userManager.currentUser?.email, "old@b.co")
         XCTAssertFalse(sut.output.isLoading.value)
     }

@@ -203,6 +203,7 @@ Editing reopens the session screen with an existing workout ID, and the timer co
 ### Account
 
 - **Profile photo:** the app sends a Firebase ID token to an external backend (URL in `ImageKitService`), which returns an ImageKit upload token. The resulting URL is saved in Firestore. That backend is not in this repository.
+- **Change email:** Firebase sends a link to the new address and changes it only after the user opens it. `UserService.getUser` treats the Auth address as the correct one and updates the Firestore copy when they differ.
 - **Logout:** upload waiting workouts. If some still cannot be uploaded, ask the user before continuing. Then wipe local data, sign out, then `MainCoordinator` builds a new container and shows authentication.
 - **Delete account:** needs the password and a 10-second wait. Reauthenticate, delete Firestore data, delete the Auth user, wipe local data, then follow the logout path.
 
@@ -220,7 +221,6 @@ Found by reading the code on 2026-12-29 unless marked otherwise. Confirm each on
 **Behaviour**
 
 - Saving offline keeps the summary screen open for up to 8 seconds, until the upload times out.
-- Changing the email updates Firestore immediately, before the user confirms through the verification link.
 - Editing an existing workout shows "-" for previous values, except for exercises added or replaced during the edit.
 
 **Configuration and cleanup**
