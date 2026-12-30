@@ -14,10 +14,11 @@ enum Fixture {
                     reps: Int16 = 0,
                     done: Bool = false,
                     order: Int16 = 0,
+                    rest: Double = 0,
                     previousWeight: Double? = nil,
                     previousReps: Int16? = nil) -> WorkoutSetDomainModel {
         WorkoutSetDomainModel(id: id, isCompleted: done, orderIndex: order, previous: "-",
-                              reps: reps, restTime: 0, weight: weight,
+                              reps: reps, restTime: rest, weight: weight,
                               previousWeight: previousWeight, previousReps: previousReps)
     }
 
@@ -49,6 +50,21 @@ enum Fixture {
         WorkoutDomainModel(id: id, name: name, duration: duration, volume: volume,
                            workoutDescription: description, date: date, caloriesBurned: 0,
                            sets: sets, workoutExercises: exercises)
+    }
+
+    static func templateExercise(id: String = UUID().uuidString,
+                                 definition: ExerciseDomainModel? = nil,
+                                 order: Int16 = 0,
+                                 sets: Int16 = 3,
+                                 rest: Double = 0) -> TemplateExerciseDomainModel {
+        TemplateExerciseDomainModel(id: id, orderIndex: order, setCount: sets, restTime: rest, exercise: definition)
+    }
+
+    static func template(id: String = UUID().uuidString,
+                         name: String = "Push Day",
+                         createdAt: Date = Date(),
+                         exercises: [TemplateExerciseDomainModel] = []) -> WorkoutTemplateDomainModel {
+        WorkoutTemplateDomainModel(id: id, name: name, createdAt: createdAt, exercises: exercises)
     }
 }
 

@@ -113,6 +113,8 @@ Core Data entities, in `Core/Data/CoreData/Stax.xcdatamodeld`:
 ```
 Workout 1 ──< WorkoutExercise 1 ──< WorkoutSet
                     >── 1 Exercise
+
+WorkoutTemplate 1 ──< TemplateExercise >── 1 Exercise
 ```
 
 | Entity | Meaning |
@@ -121,7 +123,10 @@ Workout 1 ──< WorkoutExercise 1 ──< WorkoutSet
 | `Workout` | One session: name, date, duration, volume, sets, calories, description |
 | `WorkoutExercise` | An exercise within a workout, with a note and `orderIndex` |
 | `WorkoutSet` | Weight, reps, completion state and `orderIndex` |
+| `WorkoutTemplate` | A plan to start workouts from: name and creation date. Not reachable from the UI yet. |
+| `TemplateExercise` | An exercise within a template: set count, rest time and `orderIndex` |
 
+- The current model version is `Stax 2`. Never change a released version: add a new one, so existing installs migrate automatically. A build with an older model cannot open a migrated store and crashes at launch.
 - Deleting a workout cascades to its exercises and sets. Catalogue entries are kept.
 - To-many relationships are unordered. Always sort by `orderIndex`.
 - `toDomain()` converts an entity to its domain struct (`WorkoutDomainModel` and so on). `WorkoutSessionMapper` does this for the active session and also adds previous values and totals.
@@ -135,6 +140,7 @@ The catalogue is 20 exercises in `Common/Resources/exercises_seed.json`. **Their
 - `DataRepository<T>`: generic Core Data access. `create()` and `deleteNow()` do not save. `delete(by:)` does. `saveNow()` is synchronous and throws.
 - `WorkoutRepository`: workout history. A fetched results controller with `duration > 0` feeds `workoutPublisher`, so Home and Profile refresh automatically.
 - `WorkoutSessionRepository` (`SessionServiceProtocol`): the active session. It is one shared instance reused for every session.
+- `WorkoutTemplateRepository`: templates, newest first through `templatePublisher`. `saveTemplate` creates or replaces by ID.
 - `ExerciseRepository`: catalogue listing and name search.
 
 ### Firestore
