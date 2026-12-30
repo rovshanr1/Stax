@@ -185,7 +185,7 @@ A failed or timed-out restore does not block launch; it is retried next time. `S
 2. For an added or replaced exercise, the latest earlier workout containing it supplies the "previous" values.
 3. Completing a set goes through `WorkoutSetCompletionResolver`. Empty weight or reps are filled from the previous values. If a required value is still missing, the row shakes and the set stays incomplete. Only weighted exercises require weight.
 4. Volume is weight × reps over completed sets only.
-5. If the exercise has a rest duration, completing a set starts the rest timer, except for the exercise's last set. Undoing that set stops it. Rest durations are held in memory for the session only.
+5. If the exercise has a rest duration, completing a set starts the rest timer, except for the exercise's last set. Undoing that set stops it. Rest durations are stored in `WorkoutSet.restTime`, with the same value on every set of the exercise.
 6. **Finish** needs at least one completed set, when editing too. Otherwise an alert is shown and the session continues. It then stores the duration and opens the summary. Calories are estimated at a flat 6 kcal per minute.
 7. **Save** writes to Core Data, starts the upload in the background, then writes to Apple Health if enabled, and closes the screen. A Health failure shows a warning but keeps the workout. Health entries carry the workout ID, so saving an edited workout replaces its entry.
 

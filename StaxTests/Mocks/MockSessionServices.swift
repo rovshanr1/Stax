@@ -27,6 +27,7 @@ final class MockSessionService: SessionServiceProtocol {
     private(set) var finishedDurations: [Double] = []
     private(set) var setUpdates: [SetUpdate] = []
     private(set) var noteUpdates: [String] = []
+    private(set) var restUpdates: [String: Double] = [:]
 
     var exercisesPublisher: AnyPublisher<[WorkoutExerciseDomainModel], Never> { exercises.eraseToAnyPublisher() }
     var sessionStatsPublisher: AnyPublisher<(volume: Double, sets: Int), Never> { stats.eraseToAnyPublisher() }
@@ -42,6 +43,7 @@ final class MockSessionService: SessionServiceProtocol {
     func deleteExercise(workoutExerciseID: String) {}
     func replaceExercise(workoutExerciseID: String, with newExerciseID: String) {}
     func updateExerciseNote(workoutExerciseID: String, note: String) { noteUpdates.append(note) }
+    func updateRestTime(workoutExerciseID: String, duration: Double) { restUpdates[workoutExerciseID] = duration }
 
     func addNewSet(to workoutExerciseID: String) {}
     func updateSet(setID: String, weight: Double, reps: Int, isDone: Bool) {

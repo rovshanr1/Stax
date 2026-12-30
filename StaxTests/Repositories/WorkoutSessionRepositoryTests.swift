@@ -336,6 +336,18 @@ final class WorkoutSessionRepositoryTests: XCTestCase {
         XCTAssertEqual(exercises[0].workoutSets.map(\.orderIndex), [0, 1, 2])
     }
 
+    func test_updateRestTime_appliesToAllAndLaterSets() async {
+        startSession()
+        let bench = makeBaseExercise(name: "Bench Press")
+        await addExercise(bench, expectedCount: 1)
+        await addSet(to: 0, expectedSets: 2)
+
+        sut.updateRestTime(workoutExerciseID: exercises[0].id, duration: 90)
+        await addSet(to: 0, expectedSets: 3)
+
+        XCTAssertEqual(exercises[0].workoutSets.map(\.restTime), [90, 90, 90])
+    }
+
     func test_updateSet_done_updatesValuesAndStats() async {
         startSession()
         let bench = makeBaseExercise(name: "Bench Press")

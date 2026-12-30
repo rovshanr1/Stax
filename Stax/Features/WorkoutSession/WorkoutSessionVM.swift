@@ -148,6 +148,7 @@ final class WorkoutSessionViewModel{
                 guard let self else { return }
                 let sessionData = self.sessionService.setupSession(workoutID: self.workoutId)
                 self.timerService.setInitialTime(sessionData.initialDuration)
+                self.loadRestDurations()
             }
             .store(in: &cancellables)
         
@@ -249,11 +250,19 @@ final class WorkoutSessionViewModel{
                 }
                 
                 self.output.restDurations.send(durations)
+                self.sessionService.updateRestTime(workoutExerciseID: exerciseID, duration: max(duration, 0))
             }
             .store(in: &cancellables)
     }
     
     //MARK: - Helpers
+    
+    private func loadRestDurations() {
+        let durations = output.exercises.value.compactMap { exercise in
+            exercise.workoutSets.first?.restTime.map { (exercise.id, $0) }
+        }
+        output.restDurations.send(Dictionary(durations, uniquingKeysWith: { first, _ in first }).filter { $0.value > 0 })
+    }
     
     private func finishSession(){
         guard output.sessionStats.value.sets > 0 else {

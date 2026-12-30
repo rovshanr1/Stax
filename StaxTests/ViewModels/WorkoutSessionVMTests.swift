@@ -202,6 +202,23 @@ final class WorkoutSessionVMTests: XCTestCase {
         XCTAssertEqual(restTimer.stopCallCount, 1)
     }
 
+    func test_setRestDuration_isStoredWithTheWorkout() {
+        sut.input.setRestDuration.send(("E", 90))
+        XCTAssertEqual(session.restUpdates, ["E": 90])
+
+        sut.input.setRestDuration.send(("E", 0))
+        XCTAssertEqual(session.restUpdates, ["E": 0])
+    }
+
+    func test_viewDidLoad_showsStoredRestDurations() {
+        session.exercises.send([Fixture.exercise(id: "E", sets: [Fixture.set(rest: 90)]),
+                                Fixture.exercise(id: "OFF", sets: [Fixture.set()])])
+
+        sut.input.viewDidLoad.send()
+
+        XCTAssertEqual(sut.output.restDurations.value, ["E": 90])
+    }
+
     func test_removeRestDuration_stopsActiveTimer() {
         showExercise(sets: [Fixture.set(id: "S1"), Fixture.set(id: "S2")])
         sut.input.setRestDuration.send(("E", 90))

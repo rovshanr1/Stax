@@ -2,7 +2,7 @@
 
 Start here before running, writing or reviewing tests. It records how the tests work, what has already been checked, and what to do next, so that nobody has to repeat the analysis. [`ARCHITECTURE.md`](ARCHITECTURE.md) describes the app itself, and [`CLAUDE.md`](CLAUDE.md) holds the rules for working on it.
 
-**Status on 2026-12-30:** 195 tests, all passing, on the `test` branch.
+**Status on 2026-12-30:** 198 tests, all passing, on the `test` branch.
 
 ## Read this first
 

@@ -22,6 +22,7 @@ protocol SessionServiceProtocol{
     func deleteExercise(workoutExerciseID: String)
     func replaceExercise(workoutExerciseID: String, with newExerciseID: String)
     func updateExerciseNote(workoutExerciseID: String, note: String)
+    func updateRestTime(workoutExerciseID: String, duration: Double)
     
     func addNewSet(to workoutExerciseID: String)
     func updateSet(setID: String, weight: Double, reps: Int, isDone: Bool)
@@ -241,19 +242,30 @@ final class WorkoutSessionRepository: SessionServiceProtocol{
         persist("updateExerciseNote")
     }
     
+    /// Rest time belongs to the exercise, but the model stores it on each of its sets
+    func updateRestTime(workoutExerciseID: String, duration: Double) {
+        guard let exercise = exerciseRepo.fetch(by: workoutExerciseID) else { return }
+        
+        for case let set as WorkoutSet in exercise.workoutSets ?? [] {
+            set.restTime = duration
+        }
+        persist("updateRestTime")
+    }
+    
     //MARK: - Sets
     func addNewSet(to workoutExerciseID: String) {
         guard let currentExercise = exerciseRepo.fetch(by: workoutExerciseID) else { return }
         
-        let currentSetsCount = currentExercise.workoutSets?.count ?? 0
+        let currentSets = currentExercise.workoutSets as? Set<WorkoutSet> ?? []
         
         let newSet = workoutSets.create()
         newSet.id = UUID()
         newSet.isCompleted = false
         newSet.weight = 0
         newSet.reps = 0
+        newSet.restTime = currentSets.first?.restTime ?? 0
         newSet.workoutExercise = currentExercise
-        newSet.orderIndex = Int16(currentSetsCount)
+        newSet.orderIndex = Int16(currentSets.count)
         
         persist("addNewSet")
     }
