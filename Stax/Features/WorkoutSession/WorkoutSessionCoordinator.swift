@@ -24,16 +24,18 @@ final class WorkoutSessionCoordinator: Coordinator{
     private let factory: WorkoutSessionCoordinatorFactory
     
     private let workoutId: String?
+    private let template: WorkoutTemplateDomainModel?
     
-    init(_ navigationController: UINavigationController, factory: WorkoutSessionCoordinatorFactory, workoutId: String? = nil) {
+    init(_ navigationController: UINavigationController, factory: WorkoutSessionCoordinatorFactory, workoutId: String? = nil, template: WorkoutTemplateDomainModel? = nil) {
         self.navigationController = navigationController
         self.workoutId = workoutId
+        self.template = template
         self.factory = factory
     }
     
     
     func start() {
-        let sessionVC = factory.makeWorkoutSessionVC(workoutID: workoutId)
+        let sessionVC = factory.makeWorkoutSessionVC(workoutID: workoutId, template: template)
         
         sessionVC.didSendEventClosure = { [weak self] event in
             self?.handle(event)

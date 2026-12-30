@@ -23,6 +23,7 @@ final class MockSessionService: SessionServiceProtocol {
     var initialDuration: Double = 0
 
     private(set) var setupWorkoutIDs: [String?] = []
+    private(set) var startedTemplates: [WorkoutTemplateDomainModel] = []
     private(set) var cancelCallCount = 0
     private(set) var finishedDurations: [Double] = []
     private(set) var setUpdates: [SetUpdate] = []
@@ -35,6 +36,10 @@ final class MockSessionService: SessionServiceProtocol {
     func setupSession(workoutID: String?) -> (id: String, initialDuration: Double) {
         setupWorkoutIDs.append(workoutID)
         return (workoutID ?? "WORKOUT", initialDuration)
+    }
+    func setupSession(from template: WorkoutTemplateDomainModel) -> (id: String, initialDuration: Double) {
+        startedTemplates.append(template)
+        return ("WORKOUT", initialDuration)
     }
     func cancelWorkoutSession() { cancelCallCount += 1 }
     func finishWorkout(duration: Double) { finishedDurations.append(duration) }

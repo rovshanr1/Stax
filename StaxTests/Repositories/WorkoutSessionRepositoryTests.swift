@@ -115,6 +115,41 @@ final class WorkoutSessionRepositoryTests: XCTestCase {
         XCTAssertEqual(stats.volume, 640)   // 80 * 8
     }
 
+    func test_setupSession_fromTemplate_createsExercisesSetsAndRest() async {
+        let bench = makeBaseExercise(name: "Bench Press"), squat = makeBaseExercise(name: "Squat")
+        seedWorkout(base: squat, sets: [(100, 5, true)])
+        let template = Fixture.template(exercises: [
+            Fixture.templateExercise(definition: squat.toDomain(), order: 0, sets: 2, rest: 90),
+            Fixture.templateExercise(definition: Fixture.definition(name: "Not in the catalogue"), order: 1),
+            Fixture.templateExercise(definition: bench.toDomain(), order: 2, sets: 0)
+        ])
+
+        let result = sut.setupSession(from: template)
+
+        // Published before returning, because the view model reads the rest times right away
+        XCTAssertEqual(exercises.map { $0.exercise?.name }, ["Squat", "Bench Press"])
+        XCTAssertEqual(exercises.map(\.orderIndex), [0, 1])
+        XCTAssertEqual(exercises.map(\.workoutSets.count), [2, 1], "An exercise has at least one set")
+        XCTAssertEqual(exercises[0].workoutSets.map(\.restTime), [90, 90])
+        XCTAssertEqual(exercises[0].workoutSets.map(\.orderIndex), [0, 1])
+        XCTAssertEqual(exercises[0].workoutSets[0].previousWeight, 100)
+        XCTAssertFalse(exercises.flatMap(\.workoutSets).contains { $0.isCompleted })
+        XCTAssertEqual(result.initialDuration, 0)
+        XCTAssertEqual(sut.currentWorkoutID, result.id)
+        await waitUntil { !self.context.hasChanges }
+    }
+
+    func test_cancel_afterStartingFromTemplate_leavesNothingBehind() async {
+        let squat = makeBaseExercise(name: "Squat")
+        _ = sut.setupSession(from: Fixture.template(exercises: [Fixture.templateExercise(definition: squat.toDomain())]))
+
+        sut.cancelWorkoutSession()
+
+        await waitUntil { self.workoutRepo.fetch().isEmpty }
+        XCTAssertTrue(exerciseRepo.fetch().isEmpty)
+        XCTAssertTrue(setRepo.fetch().isEmpty)
+    }
+
     /// The user may leave the summary screen without saving, and the workout must still reach the cloud
     func test_finish_marksWorkoutForUpload() {
         let id = startSession()

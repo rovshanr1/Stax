@@ -15,6 +15,8 @@ protocol SessionServiceProtocol{
     var sessionStatsPublisher: AnyPublisher<(volume: Double, sets: Int), Never> { get }
     
     func setupSession(workoutID: String?) -> (id: String, initialDuration: Double)
+    /// Starts a new workout with the exercises, set counts and rest times of the template
+    func setupSession(from template: WorkoutTemplateDomainModel) -> (id: String, initialDuration: Double)
     func cancelWorkoutSession()
     func finishWorkout(duration: Double)
     
@@ -113,6 +115,22 @@ final class WorkoutSessionRepository: SessionServiceProtocol{
         return (newWorkout.id?.uuidString ?? "" , 0)
     }
     
+    func setupSession(from template: WorkoutTemplateDomainModel) -> (id: String, initialDuration: Double) {
+        let session = setupSession(workoutID: nil)
+        guard let currentWorkout else { return session }
+        
+        for templateExercise in template.exercises {
+            guard let baseExercise = templateExercise.exercise.flatMap({ baseExerciseRepo.fetch(by: $0.id) }) else { continue }
+            append(baseExercise, to: currentWorkout,
+                   setCount: max(templateExercise.setCount, 1),
+                   restTime: templateExercise.restTime)
+        }
+        
+        self.notifyUI()
+        persist("setupSession(from:)")
+        return session
+    }
+    
     func cancelWorkoutSession() {
         guard let workout = currentWorkout,
               let workoutID = workout.id?.uuidString else { return }
@@ -190,24 +208,31 @@ final class WorkoutSessionRepository: SessionServiceProtocol{
             return
         }
         
-        let currentCount = currentWorkout.workoutExercises?.count ?? 0
+        append(baseExercise, to: currentWorkout, setCount: 1, restTime: 0)
+        persist("addExercise")
+    }
+    
+    private func append(_ baseExercise: Exercise, to workout: Workout, setCount: Int16, restTime: Double) {
+        let currentCount = workout.workoutExercises?.count ?? 0
         
         let newWorkoutExercise = exerciseRepo.create()
         newWorkoutExercise.id = UUID()
         newWorkoutExercise.exercise = baseExercise
-        newWorkoutExercise.workout = currentWorkout
+        newWorkoutExercise.workout = workout
         newWorkoutExercise.orderIndex = Int16(currentCount)
         
-        let initialSet = workoutSets.create()
-        initialSet.id = UUID()
-        initialSet.orderIndex = 0
-        initialSet.isCompleted = false
-        initialSet.weight = 0
-        initialSet.reps = 0
-        initialSet.workoutExercise = newWorkoutExercise
+        for index in 0..<setCount {
+            let newSet = workoutSets.create()
+            newSet.id = UUID()
+            newSet.orderIndex = index
+            newSet.isCompleted = false
+            newSet.weight = 0
+            newSet.reps = 0
+            newSet.restTime = restTime
+            newSet.workoutExercise = newWorkoutExercise
+        }
         
-        loadPreviousSetsIfNeeded(for: baseExercise, in: currentWorkout)
-        persist("addExercise")
+        loadPreviousSetsIfNeeded(for: baseExercise, in: workout)
     }
     
     func deleteExercise(workoutExerciseID: String) {

@@ -183,7 +183,7 @@ A failed or timed-out restore does not block launch; it is retried next time. `S
 
 ### Logging a workout
 
-1. Starting a session creates a `Workout` with zero duration. Every later change is written to Core Data immediately.
+1. Starting a session creates a `Workout` with zero duration. From a template it also gets the exercises, empty sets and rest times; exercises missing from the catalogue are skipped. Changes made during the workout never reach the template. Every later change is written to Core Data immediately.
 2. For an added or replaced exercise, the latest earlier workout containing it supplies the "previous" values.
 3. Completing a set goes through `WorkoutSetCompletionResolver`. Empty weight or reps are filled from the previous values. If a required value is still missing, the row shakes and the set stays incomplete. Only weighted exercises require weight.
 4. Volume is weight × reps over completed sets only.

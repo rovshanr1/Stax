@@ -8,7 +8,7 @@
 import UIKit
 
 protocol WorkoutSessionCoordinatorFactory{
-    func makeWorkoutSessionVC(workoutID: String?) -> WorkoutSessionVC
+    func makeWorkoutSessionVC(workoutID: String?, template: WorkoutTemplateDomainModel?) -> WorkoutSessionVC
     
     func makeExerciseListCoordinator(navigationController: UINavigationController) -> ExerciseListCoordinator
     func makeWorkoutSummaryCoordinator(navigationController: UINavigationController, workoutID: String, stats: WorkoutStats) -> WorkoutSummaryCoordinator
@@ -19,8 +19,8 @@ struct DefaultWorkoutSessionFactory: WorkoutSessionCoordinatorFactory {
     
     let dependency: AppDependencies
     
-    func makeWorkoutSessionVC(workoutID: String?) -> WorkoutSessionVC {
-        let viewModel = WorkoutSessionViewModel(sessionService: dependency.sharedSessionService, workoutId: workoutID)
+    func makeWorkoutSessionVC(workoutID: String?, template: WorkoutTemplateDomainModel?) -> WorkoutSessionVC {
+        let viewModel = WorkoutSessionViewModel(sessionService: dependency.sharedSessionService, workoutId: workoutID, template: template)
         
         let viewController = WorkoutSessionVC(viewModel: viewModel)
         
