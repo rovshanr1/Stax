@@ -16,6 +16,7 @@ protocol AuthServiceProtocol{
     //async throws method definitions I made for concurrency testing
     func changePassword(currentPassword: String,newPassword: String) async throws
     func changeEmail(email: String) async throws
+    func sendPasswordReset(email: String) async throws
     func changeUserName(newName: String) async throws
     
     func reauthenticateUser(currentPassword: String) async throws
@@ -98,6 +99,10 @@ final class AuthService: AuthServiceProtocol {
         
         
         try await userEmail.sendEmailVerification(beforeUpdatingEmail: email)
+    }
+    
+    func sendPasswordReset(email: String) async throws {
+        try await auth.sendPasswordReset(withEmail: email)
     }
     
     func changeUserName(newName: String) async throws {

@@ -203,6 +203,7 @@ Editing reopens the session screen with an existing workout ID, and the timer co
 ### Account
 
 - **Profile photo:** the app sends a Firebase ID token to an external backend (URL in `ImageKitService`), which returns an ImageKit upload token. The resulting URL is saved in Firestore. That backend is not in this repository.
+- **Forgot password:** the login screen sends a Firebase reset link to the typed address.
 - **Change email:** Firebase sends a link to the new address and changes it only after the user opens it. `UserService.getUser` treats the Auth address as the correct one and updates the Firestore copy when they differ.
 - **Logout:** upload waiting workouts. If some still cannot be uploaded, ask the user before continuing. Then wipe local data, sign out, then `MainCoordinator` builds a new container and shows authentication.
 - **Delete account:** needs the password and a 10-second wait. Reauthenticate, delete Firestore data, delete the Auth user, wipe local data, then follow the logout path.

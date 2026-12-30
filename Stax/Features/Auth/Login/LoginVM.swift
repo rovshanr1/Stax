@@ -15,6 +15,7 @@ final class LoginVM{
         let updateEmail: CurrentValueSubject<String, Never>
         let updatePassword: CurrentValueSubject<String, Never>
         let didTapLogin: PassthroughSubject<Void, Never>
+        let didTapForgotPassword: PassthroughSubject<Void, Never>
     }
     
     ///Output: "Data" to VC (Data Streams)
@@ -22,6 +23,7 @@ final class LoginVM{
         let isLoading: PassthroughSubject<Bool, Never>
         let errorMessage: PassthroughSubject<String, Never>
         let success: PassthroughSubject<Bool, Never>
+        let passwordResetSent: PassthroughSubject<String, Never>
         let buttonIsEnabled: CurrentValueSubject<Bool, Never>
     }
     
@@ -42,11 +44,13 @@ final class LoginVM{
         
         self.input = .init(updateEmail: .init(""),
                            updatePassword: .init(""),
-                           didTapLogin: .init()
+                           didTapLogin: .init(),
+                           didTapForgotPassword: .init()
         )
         self.output = .init(isLoading: .init(),
                             errorMessage: .init(),
                             success: .init(),
+                            passwordResetSent: .init(),
                             buttonIsEnabled: .init(false),
         )
         
@@ -95,7 +99,31 @@ final class LoginVM{
                 
             }
             .store(in: &cancellables)
+        
+        input.didTapForgotPassword
+            .sink { [weak self] in
+                self?.sendPasswordReset()
+            }
+            .store(in: &cancellables)
     }
-
     
+    private func sendPasswordReset() {
+        let email = input.updateEmail.value.trimmingCharacters(in: .whitespacesAndNewlines)
+        
+        guard email.contains("@") && email.contains(".") else {
+            output.errorMessage.send("Enter your email address first, then tap Forgot Password again.")
+            return
+        }
+        
+        Task { [weak self] in
+            guard let self else { return }
+            
+            do {
+                try await self.authService.sendPasswordReset(email: email)
+                self.output.passwordResetSent.send(email)
+            } catch {
+                self.output.errorMessage.send(error.localizedDescription)
+            }
+        }
+    }
 }
