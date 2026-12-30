@@ -152,7 +152,7 @@ class SettingsVC: UIViewController {
     }
     
     private func confirmLogoutWithoutUpload(count: Int) {
-        let items = count == 1 ? "1 workout or template has" : "\(count) workouts or templates have"
+        let items = count == 1 ? "1 workout or routine has" : "\(count) workouts or routines have"
         
         AlertManager.showConfirmationAlert(
             on: self,

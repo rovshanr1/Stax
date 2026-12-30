@@ -48,8 +48,8 @@ final class WorkoutSessionRepositoryTests: XCTestCase {
                                   exerciseRepo: exerciseRepo,
                                   setRepo: setRepo,
                                   exercise: baseRepo,
-                                  templateRepo: WorkoutTemplateRepository(templateRepo: DataRepository(context: context),
-                                                                          templateExerciseRepo: DataRepository(context: context),
+                                  routineRepo: RoutineRepository(routineRepo: DataRepository(context: context),
+                                                                          routineExerciseRepo: DataRepository(context: context),
                                                                           exerciseDefRepo: baseRepo),
                                   firebaseSyncService: cloud,
                                   userDefaults: defaults)
@@ -115,16 +115,16 @@ final class WorkoutSessionRepositoryTests: XCTestCase {
         XCTAssertEqual(stats.volume, 640)   // 80 * 8
     }
 
-    func test_setupSession_fromTemplate_createsExercisesSetsAndRest() async {
+    func test_setupSession_fromRoutine_createsExercisesSetsAndRest() async {
         let bench = makeBaseExercise(name: "Bench Press"), squat = makeBaseExercise(name: "Squat")
         seedWorkout(base: squat, sets: [(100, 5, true)])
-        let template = Fixture.template(exercises: [
-            Fixture.templateExercise(definition: squat.toDomain(), order: 0, sets: 2, rest: 90),
-            Fixture.templateExercise(definition: Fixture.definition(name: "Not in the catalogue"), order: 1),
-            Fixture.templateExercise(definition: bench.toDomain(), order: 2, sets: 0)
+        let routine = Fixture.routine(exercises: [
+            Fixture.routineExercise(definition: squat.toDomain(), order: 0, sets: 2, rest: 90),
+            Fixture.routineExercise(definition: Fixture.definition(name: "Not in the catalogue"), order: 1),
+            Fixture.routineExercise(definition: bench.toDomain(), order: 2, sets: 0)
         ])
 
-        let result = sut.setupSession(from: template)
+        let result = sut.setupSession(from: routine)
 
         // Published before returning, because the view model reads the rest times right away
         XCTAssertEqual(exercises.map { $0.exercise?.name }, ["Squat", "Bench Press"])
@@ -139,9 +139,9 @@ final class WorkoutSessionRepositoryTests: XCTestCase {
         await waitUntil { !self.context.hasChanges }
     }
 
-    func test_cancel_afterStartingFromTemplate_leavesNothingBehind() async {
+    func test_cancel_afterStartingFromRoutine_leavesNothingBehind() async {
         let squat = makeBaseExercise(name: "Squat")
-        _ = sut.setupSession(from: Fixture.template(exercises: [Fixture.templateExercise(definition: squat.toDomain())]))
+        _ = sut.setupSession(from: Fixture.routine(exercises: [Fixture.routineExercise(definition: squat.toDomain())]))
 
         sut.cancelWorkoutSession()
 

@@ -40,14 +40,18 @@ final class ModelMigrationTests: XCTestCase {
         }
     }
 
-    func test_version1Store_keepsWorkoutsAndAcceptsTemplates() throws {
-        let url = try XCTUnwrap(Bundle.main.url(forResource: "Stax", withExtension: "mom", subdirectory: "Stax.momd"))
-        let version1 = try XCTUnwrap(NSManagedObjectModel(contentsOf: url))
-        XCTAssertNil(version1.entitiesByName["WorkoutTemplate"], "This must be the old model")
+    private func loadModel(_ version: String) throws -> NSManagedObjectModel {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: version, withExtension: "mom", subdirectory: "Stax.momd"))
+        let model = try XCTUnwrap(NSManagedObjectModel(contentsOf: url))
+        XCTAssertNil(model.entitiesByName["Routine"], "This must be an old model")
         // The generated classes may belong to one model only, or Core Data mixes up their entities
-        version1.entities.forEach { $0.managedObjectClassName = "NSManagedObject" }
+        model.entities.forEach { $0.managedObjectClassName = "NSManagedObject" }
+        return model
+    }
 
-        let old = try open(version1)
+    /// Writes a store with one workout, and lets the caller add to it
+    private func writeOldStore(_ version: String, adding: (NSManagedObjectContext, NSManagedObject) -> Void = { _, _ in }) throws {
+        let old = try open(loadModel(version))
         let insert = { NSEntityDescription.insertNewObject(forEntityName: $0, into: old.viewContext) }
         let definition = insert("Exercise"), workout = insert("Workout"), exercise = insert("WorkoutExercise"), set = insert("WorkoutSet")
         definition.setValue("Squat", forKey: "name")
@@ -58,18 +62,48 @@ final class ModelMigrationTests: XCTestCase {
         set.setValue(UUID(), forKey: "id")
         set.setValue(120.0, forKey: "weight")
         set.setValue(exercise, forKey: "workoutExercise")
+        adding(old.viewContext, definition)
         try old.viewContext.save()
         try close(old)
+    }
 
-        let new = try open(PersistenceController.sharedModel)
-        let migrated = DataRepository<Workout>(context: new.viewContext).fetch().map { $0.toDomain() }
+    private func assertWorkoutSurvived(in context: NSManagedObjectContext) {
+        let migrated = DataRepository<Workout>(context: context).fetch().map { $0.toDomain() }
         XCTAssertEqual(migrated.map(\.name), ["Leg Day"])
         XCTAssertEqual(migrated.first?.workoutExercises.first?.exercise?.name, "Squat")
         XCTAssertEqual(migrated.first?.workoutExercises.first?.workoutSets.map(\.weight), [120])
+    }
 
-        let template = DataRepository<WorkoutTemplate>(context: new.viewContext).create()
-        template.name = "Legs"
+    func test_version1Store_keepsWorkoutsAndAcceptsRoutines() throws {
+        try writeOldStore("Stax")
+
+        let new = try open(PersistenceController.sharedModel)
+        assertWorkoutSurvived(in: new.viewContext)
+        DataRepository<Routine>(context: new.viewContext).create().name = "Legs"
         XCTAssertNoThrow(try new.viewContext.save())
+        try close(new)
+    }
+
+    /// Version 2 called them templates
+    func test_version2Store_keepsTemplatesAsRoutines() throws {
+        try writeOldStore("Stax 2") { context, definition in
+            let template = NSEntityDescription.insertNewObject(forEntityName: "WorkoutTemplate", into: context)
+            template.setValue(UUID(), forKey: "id")
+            template.setValue("Legs", forKey: "name")
+            let exercise = NSEntityDescription.insertNewObject(forEntityName: "TemplateExercise", into: context)
+            exercise.setValue(4, forKey: "setCount")
+            exercise.setValue(90.0, forKey: "restTime")
+            exercise.setValue(definition, forKey: "exercise")
+            exercise.setValue(template, forKey: "template")
+        }
+
+        let new = try open(PersistenceController.sharedModel)
+        assertWorkoutSurvived(in: new.viewContext)
+        let routine = DataRepository<Routine>(context: new.viewContext).fetch().first?.toDomain()
+        XCTAssertEqual(routine?.name, "Legs")
+        XCTAssertEqual(routine?.exercises.map(\.setCount), [4])
+        XCTAssertEqual(routine?.exercises.map(\.restTime), [90])
+        XCTAssertEqual(routine?.exercises.first?.exercise?.name, "Squat")
         try close(new)
     }
 }

@@ -1,12 +1,12 @@
 //
-//  TemplateEmptyStateView.swift
+//  RoutineEmptyStateView.swift
 //  Stax
 //
 
 import UIKit
 import SnapKit
 
-final class TemplateEmptyStateView: UIView {
+final class RoutineEmptyStateView: UIView {
     private let iconImageView: UIImageView = {
         let config = UIImage.SymbolConfiguration(pointSize: 32, weight: .regular)
         let imageView = UIImageView(image: UIImage(systemName: "list.bullet.clipboard", withConfiguration: config))
@@ -17,7 +17,7 @@ final class TemplateEmptyStateView: UIView {
     
     private let titleLabel: UILabel = {
         let label = UILabel()
-        label.text = "No templates yet"
+        label.text = "No routines yet"
         label.font = .systemFont(ofSize: 20, weight: .semibold)
         label.textColor = .label
         label.textAlignment = .center
@@ -26,7 +26,7 @@ final class TemplateEmptyStateView: UIView {
     
     private let subtitleLabel: UILabel = {
         let label = UILabel()
-        label.text = "Tap + to create one, or save a past workout as a template from its menu."
+        label.text = "Tap + to create one, or save a past workout as a routine from its menu."
         label.font = .systemFont(ofSize: 15, weight: .regular)
         label.textColor = .secondaryLabel
         label.numberOfLines = 0

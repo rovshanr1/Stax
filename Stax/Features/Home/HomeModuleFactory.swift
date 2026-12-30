@@ -13,7 +13,7 @@ protocol HomeCoordinatorFactory{
     //Child
     func makeWorkoutSessionCoordinator(navigationController: UINavigationController, workoutId: String?) -> WorkoutSessionCoordinator
     func makeWorkoutDetailCoordinator(navigationController: UINavigationController, workoutId: String) -> WorkoutDetailCoordinator
-    func makeTemplateEditorCoordinator(navigationController: UINavigationController, template: WorkoutTemplateDomainModel) -> TemplateEditorCoordinator
+    func makeRoutineEditorCoordinator(navigationController: UINavigationController, routine: RoutineDomainModel) -> RoutineEditorCoordinator
 }
 
 struct DefaultHomeModuleFactory: HomeCoordinatorFactory{
@@ -46,8 +46,8 @@ struct DefaultHomeModuleFactory: HomeCoordinatorFactory{
         return WorkoutDetailCoordinator(navigationController: navigationController, factory: factory, workoutID: workoutID)
     }
     
-    func makeTemplateEditorCoordinator(navigationController: UINavigationController, template: WorkoutTemplateDomainModel) -> TemplateEditorCoordinator {
-        let factory = DefaultTemplateEditorFactory(dependency: dependency)
-        return TemplateEditorCoordinator(navigationController: navigationController, factory: factory, template: template)
+    func makeRoutineEditorCoordinator(navigationController: UINavigationController, routine: RoutineDomainModel) -> RoutineEditorCoordinator {
+        let factory = DefaultRoutineEditorFactory(dependency: dependency)
+        return RoutineEditorCoordinator(navigationController: navigationController, factory: factory, routine: routine)
     }
 }

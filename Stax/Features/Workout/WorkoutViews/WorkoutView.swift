@@ -16,11 +16,11 @@ class WorkoutView: UIView {
         tableView.backgroundColor = .clear
         tableView.separatorStyle = .none
         tableView.sectionHeaderTopPadding = 0
-        tableView.register(TemplateTableViewCell.self, forCellReuseIdentifier: TemplateTableViewCell.reuseIdentifier)
+        tableView.register(RoutineTableViewCell.self, forCellReuseIdentifier: RoutineTableViewCell.reuseIdentifier)
         return tableView
     }()
 
-    private let emptyStateView = TemplateEmptyStateView()
+    private let emptyStateView = RoutineEmptyStateView()
 
    override init(frame: CGRect) {
        super.init(frame: frame)

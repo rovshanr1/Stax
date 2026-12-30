@@ -1,34 +1,34 @@
 //
-//  TemplateEditorCoordinator.swift
+//  RoutineEditorCoordinator.swift
 //  Stax
 //
 
 import UIKit
 
-enum TemplateEditorEvent{
+enum RoutineEditorEvent{
     case addExercise(onSelected: (ExerciseDomainModel) -> Void)
     case close
 }
 
-final class TemplateEditorCoordinator: Coordinator{
+final class RoutineEditorCoordinator: Coordinator{
     
     //Coordinator
     weak var finishDelegate: CoordinatorFinishDelegate?
     var childCoordinators: [Coordinator] = []
     var navigationController: UINavigationController
     
-    private let factory: TemplateEditorCoordinatorFactory
-    private let template: WorkoutTemplateDomainModel
+    private let factory: RoutineEditorCoordinatorFactory
+    private let routine: RoutineDomainModel
     
-    /// Pass a new template to create it, or a stored one to edit it
-    init(navigationController: UINavigationController, factory: TemplateEditorCoordinatorFactory, template: WorkoutTemplateDomainModel) {
+    /// Pass a new routine to create it, or a stored one to edit it
+    init(navigationController: UINavigationController, factory: RoutineEditorCoordinatorFactory, routine: RoutineDomainModel) {
         self.navigationController = navigationController
         self.factory = factory
-        self.template = template
+        self.routine = routine
     }
     
     func start() {
-        let editorVC = factory.makeTemplateEditorVC(template: template)
+        let editorVC = factory.makeRoutineEditorVC(routine: routine)
         
         editorVC.didSendEventClosure = { [weak self] event in
             self?.handle(event)
@@ -42,7 +42,7 @@ final class TemplateEditorCoordinator: Coordinator{
         finishDelegate?.coordinatorDidFinish(childCoordinator: self)
     }
     
-    private func handle(_ event: TemplateEditorEvent) {
+    private func handle(_ event: RoutineEditorEvent) {
         switch event {
         case .addExercise(let onSelected):
             showExerciseList(onExerciseSelected: onSelected)
@@ -66,7 +66,7 @@ final class TemplateEditorCoordinator: Coordinator{
     }
 }
 
-extension TemplateEditorCoordinator: CoordinatorFinishDelegate{
+extension RoutineEditorCoordinator: CoordinatorFinishDelegate{
     func coordinatorDidFinish(childCoordinator: Coordinator) {
         childCoordinators = childCoordinators.filter({ $0 !== childCoordinator })
         

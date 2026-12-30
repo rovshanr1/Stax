@@ -15,8 +15,8 @@ protocol SessionServiceProtocol{
     var sessionStatsPublisher: AnyPublisher<(volume: Double, sets: Int), Never> { get }
     
     func setupSession(workoutID: String?) -> (id: String, initialDuration: Double)
-    /// Starts a new workout with the exercises, set counts and rest times of the template
-    func setupSession(from template: WorkoutTemplateDomainModel) -> (id: String, initialDuration: Double)
+    /// Starts a new workout with the exercises, set counts and rest times of the routine
+    func setupSession(from routine: RoutineDomainModel) -> (id: String, initialDuration: Double)
     func cancelWorkoutSession()
     func finishWorkout(duration: Double)
     
@@ -115,15 +115,15 @@ final class WorkoutSessionRepository: SessionServiceProtocol{
         return (newWorkout.id?.uuidString ?? "" , 0)
     }
     
-    func setupSession(from template: WorkoutTemplateDomainModel) -> (id: String, initialDuration: Double) {
+    func setupSession(from routine: RoutineDomainModel) -> (id: String, initialDuration: Double) {
         let session = setupSession(workoutID: nil)
         guard let currentWorkout else { return session }
         
-        for templateExercise in template.exercises {
-            guard let baseExercise = templateExercise.exercise.flatMap({ baseExerciseRepo.fetch(by: $0.id) }) else { continue }
+        for routineExercise in routine.exercises {
+            guard let baseExercise = routineExercise.exercise.flatMap({ baseExerciseRepo.fetch(by: $0.id) }) else { continue }
             append(baseExercise, to: currentWorkout,
-                   setCount: max(templateExercise.setCount, 1),
-                   restTime: templateExercise.restTime)
+                   setCount: max(routineExercise.setCount, 1),
+                   restTime: routineExercise.restTime)
         }
         
         self.notifyUI()

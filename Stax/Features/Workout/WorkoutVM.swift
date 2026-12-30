@@ -15,21 +15,21 @@ final class WorkoutViewModel {
     }
     
     struct Output{
-        let templates: CurrentValueSubject<[TemplatePresentationItem]?, Never>
+        let routines: CurrentValueSubject<[RoutinePresentationItem]?, Never>
     }
     
     //MARK: - Properties
     let input: Input
     let output: Output
     
-    private let templateRepo: WorkoutTemplateRepositoryProtocol
+    private let routineRepo: RoutineRepositoryProtocol
     private var cancellables = Set<AnyCancellable>()
     
-    init(templateRepo: WorkoutTemplateRepositoryProtocol) {
-        self.templateRepo = templateRepo
+    init(routineRepo: RoutineRepositoryProtocol) {
+        self.routineRepo = routineRepo
         
         self.input = .init(viewDidLoad: .init())
-        self.output = .init(templates: .init(nil))
+        self.output = .init(routines: .init(nil))
         
         transform()
     }
@@ -38,24 +38,24 @@ final class WorkoutViewModel {
     private func transform() {
         input.viewDidLoad
             .sink { [weak self] in
-                self?.templateRepo.fetchTemplates()
+                self?.routineRepo.fetchRoutines()
             }
             .store(in: &cancellables)
         
-        templateRepo.templatePublisher
+        routineRepo.routinePublisher
             .compactMap { $0 }
-            .map { templates in
-                templates.map { template in
-                    TemplatePresentationItem(
-                        id: template.id,
-                        name: template.name,
-                        exerciseNames: template.exercises.map { $0.exercise?.name ?? "Unknown Exercise" }.joined(separator: ", "),
-                        countsText: template.countsText
+            .map { routines in
+                routines.map { routine in
+                    RoutinePresentationItem(
+                        id: routine.id,
+                        name: routine.name,
+                        exerciseNames: routine.exercises.map { $0.exercise?.name ?? "Unknown Exercise" }.joined(separator: ", "),
+                        countsText: routine.countsText
                     )
                 }
             }
             .sink { [weak self] items in
-                self?.output.templates.send(items)
+                self?.output.routines.send(items)
             }
             .store(in: &cancellables)
     }

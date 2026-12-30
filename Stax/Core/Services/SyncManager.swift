@@ -17,7 +17,7 @@ struct SyncRestoreResult{
 
 enum UploadItem: Hashable {
     case workout(String)
-    case template(String)
+    case routine(String)
 }
 
 enum UploadStatus: Equatable {
@@ -31,7 +31,7 @@ protocol SyncManagerInterface{
     
     func restoreWorkouts(_ cloudWorkouts: [WorkoutDomainModel]) throws -> SyncRestoreResult
     /// Returns how many exercise definitions were not found
-    func restoreTemplates(_ cloudTemplates: [WorkoutTemplateDomainModel]) throws -> Int
+    func restoreRoutines(_ cloudRoutines: [RoutineDomainModel]) throws -> Int
     
     /// Remembers that the cloud does not have the current version of this item yet
     func markForUpload(_ item: UploadItem)
@@ -50,7 +50,7 @@ final class SyncManager: SyncManagerInterface{
     private let exerciseRepo: DataRepository<WorkoutExercise>
     private let setRepo: DataRepository<WorkoutSet>
     private let exerciseDefRepo: DataRepository<Exercise>
-    private let templateRepo: WorkoutTemplateRepositoryProtocol
+    private let routineRepo: RoutineRepositoryProtocol
     private let firebaseSyncService: FirebaseSyncServiceInterface
     private let userDefaults: UserDefaults
     private let uploadTimeout: TimeInterval
@@ -72,7 +72,7 @@ final class SyncManager: SyncManagerInterface{
          exerciseRepo: DataRepository<WorkoutExercise>,
          setRepo: DataRepository<WorkoutSet>,
          exercise: DataRepository<Exercise>,
-         templateRepo: WorkoutTemplateRepositoryProtocol,
+         routineRepo: RoutineRepositoryProtocol,
          firebaseSyncService: FirebaseSyncServiceInterface,
          userDefaults: UserDefaults = .standard,
          uploadTimeout: TimeInterval = 8
@@ -82,7 +82,7 @@ final class SyncManager: SyncManagerInterface{
         self.exerciseRepo = exerciseRepo
         self.setRepo = setRepo
         self.exerciseDefRepo = exercise
-        self.templateRepo = templateRepo
+        self.routineRepo = routineRepo
         self.firebaseSyncService = firebaseSyncService
         self.userDefaults = userDefaults
         self.uploadTimeout = uploadTimeout
@@ -123,18 +123,18 @@ final class SyncManager: SyncManagerInterface{
                                     missingExerciseDefinitions: missingDefinitions)
        }
     
-    func restoreTemplates(_ cloudTemplates: [WorkoutTemplateDomainModel]) throws -> Int {
+    func restoreRoutines(_ cloudRoutines: [RoutineDomainModel]) throws -> Int {
         var missingDefinitions = 0
         
-        for cloud in cloudTemplates {
+        for cloud in cloudRoutines {
             do {
-                try templateRepo.saveTemplate(cloud)
-            } catch WorkoutTemplateError.invalidID {
-                print("SyncManager: skipped template with invalid id: \(cloud.id)")
+                try routineRepo.saveRoutine(cloud)
+            } catch RoutineError.invalidID {
+                print("SyncManager: skipped routine with invalid id: \(cloud.id)")
                 continue
             }
             
-            let linked = templateRepo.getTemplate(by: cloud.id)?.exercises.filter { $0.exercise != nil }.count ?? 0
+            let linked = routineRepo.getRoutine(by: cloud.id)?.exercises.filter { $0.exercise != nil }.count ?? 0
             missingDefinitions += cloud.exercises.filter { $0.exercise != nil }.count - linked
         }
         
@@ -144,7 +144,7 @@ final class SyncManager: SyncManagerInterface{
     //MARK: - Upload
     private var pendingItems: [UploadItem] {
         pendingIDs(UserDefaultsKeys.workoutsPendingUpload).map(UploadItem.workout)
-        + pendingIDs(UserDefaultsKeys.templatesPendingUpload).map(UploadItem.template)
+        + pendingIDs(UserDefaultsKeys.routinesPendingUpload).map(UploadItem.routine)
     }
     
     private func pendingIDs(_ key: String) -> [String] {
@@ -154,7 +154,7 @@ final class SyncManager: SyncManagerInterface{
     private func setPending(_ isPending: Bool, _ item: UploadItem) {
         let (key, id) = switch item {
         case .workout(let id): (UserDefaultsKeys.workoutsPendingUpload, id)
-        case .template(let id): (UserDefaultsKeys.templatesPendingUpload, id)
+        case .routine(let id): (UserDefaultsKeys.routinesPendingUpload, id)
         }
         
         let others = pendingIDs(key).filter { $0 != id }
@@ -225,9 +225,9 @@ final class SyncManager: SyncManagerInterface{
         case .workout(let id):
             guard let workout = workoutRepo.fetch(by: id)?.toDomain() else { return nil }
             return { [firebaseSyncService] in try await firebaseSyncService.syncWorkoutToCloud(workout: workout) }
-        case .template(let id):
-            guard let template = templateRepo.getTemplate(by: id) else { return nil }
-            return { [firebaseSyncService] in try await firebaseSyncService.syncTemplateToCloud(template: template) }
+        case .routine(let id):
+            guard let routine = routineRepo.getRoutine(by: id) else { return nil }
+            return { [firebaseSyncService] in try await firebaseSyncService.syncRoutineToCloud(routine: routine) }
         }
     }
     

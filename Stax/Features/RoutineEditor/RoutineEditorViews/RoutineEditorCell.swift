@@ -1,13 +1,13 @@
 //
-//  TemplateEditorCell.swift
+//  RoutineEditorCell.swift
 //  Stax
 //
 
 import UIKit
 import SnapKit
 
-final class TemplateEditorCell: UITableViewCell {
-    static let reuseIdentifier: String = "TemplateEditorCell"
+final class RoutineEditorCell: UITableViewCell {
+    static let reuseIdentifier: String = "RoutineEditorCell"
     
     //Closures
     var onSetCountChanged: ((Int) -> Void)?
@@ -108,7 +108,7 @@ final class TemplateEditorCell: UITableViewCell {
         }
     }
     
-    func configure(with item: TemplateEditorPresentationItem) {
+    func configure(with item: RoutineEditorPresentationItem) {
         exerciseInfoView.configure(title: item.exerciseName, image: item.imageURL)
         setStepper.value = Double(item.setCount)
         setsLabel.text = item.setCount == 1 ? "1 set" : "\(item.setCount) sets"

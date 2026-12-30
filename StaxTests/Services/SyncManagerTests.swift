@@ -16,7 +16,7 @@ final class SyncManagerTests: XCTestCase {
     private var exerciseRepo: DataRepository<WorkoutExercise>!
     private var setRepo: DataRepository<WorkoutSet>!
     private var definitionRepo: DataRepository<Exercise>!
-    private var templateRepo: WorkoutTemplateRepository!
+    private var routineRepo: RoutineRepository!
     private var cloud: MockFirebaseSyncService!
     private var defaults: UserDefaults!
     private var suiteName: String!
@@ -29,8 +29,8 @@ final class SyncManagerTests: XCTestCase {
         exerciseRepo = DataRepository(context: context)
         setRepo = DataRepository(context: context)
         definitionRepo = DataRepository(context: context)
-        templateRepo = WorkoutTemplateRepository(templateRepo: DataRepository(context: context),
-                                                 templateExerciseRepo: DataRepository(context: context),
+        routineRepo = RoutineRepository(routineRepo: DataRepository(context: context),
+                                                 routineExerciseRepo: DataRepository(context: context),
                                                  exerciseDefRepo: definitionRepo)
         cloud = MockFirebaseSyncService()
         suiteName = "SyncManagerTests-\(UUID().uuidString)"
@@ -40,7 +40,7 @@ final class SyncManagerTests: XCTestCase {
 
     private func makeSUT(uploadTimeout: TimeInterval = 5) -> SyncManager {
         SyncManager(workoutRepo: workoutRepo, exerciseRepo: exerciseRepo,
-                    setRepo: setRepo, exercise: definitionRepo, templateRepo: templateRepo,
+                    setRepo: setRepo, exercise: definitionRepo, routineRepo: routineRepo,
                     firebaseSyncService: cloud, userDefaults: defaults, uploadTimeout: uploadTimeout)
     }
 
@@ -50,7 +50,7 @@ final class SyncManagerTests: XCTestCase {
         defaults.removePersistentDomain(forName: suiteName)
         defaults = nil
         cloud = nil
-        templateRepo = nil
+        routineRepo = nil
         definitionRepo = nil
         setRepo = nil
         exerciseRepo = nil
@@ -287,25 +287,25 @@ final class SyncManagerTests: XCTestCase {
         XCTAssertEqual(cloud.syncedWorkouts.count, 1)
     }
 
-    //MARK: - Templates
-    func test_restoreTemplates_countsMissingDefinitionsAndSkipsInvalidIDs() throws {
+    //MARK: - Routines
+    func test_restoreRoutines_countsMissingDefinitionsAndSkipsInvalidIDs() throws {
         let known = Fixture.definition(id: try makeDefinition())
-        let complete = Fixture.template(name: "Complete", exercises: [Fixture.templateExercise(definition: known)])
-        let incomplete = Fixture.template(name: "Incomplete", exercises: [
-            Fixture.templateExercise(definition: known), Fixture.templateExercise(definition: Fixture.definition(), order: 1)
+        let complete = Fixture.routine(name: "Complete", exercises: [Fixture.routineExercise(definition: known)])
+        let incomplete = Fixture.routine(name: "Incomplete", exercises: [
+            Fixture.routineExercise(definition: known), Fixture.routineExercise(definition: Fixture.definition(), order: 1)
         ])
 
-        let missing = try sut.restoreTemplates([Fixture.template(id: "bad"), complete, incomplete])
+        let missing = try sut.restoreRoutines([Fixture.routine(id: "bad"), complete, incomplete])
 
         XCTAssertEqual(missing, 1)
-        templateRepo.fetchTemplates()
-        XCTAssertEqual(Set(templateRepo.templatePublisher.value?.map(\.name) ?? []), ["Complete", "Incomplete"])
+        routineRepo.fetchRoutines()
+        XCTAssertEqual(Set(routineRepo.routinePublisher.value?.map(\.name) ?? []), ["Complete", "Incomplete"])
     }
 
-    func test_upload_template_isRetriedAfterRelaunchTogetherWithWorkouts() async throws {
-        let template = Fixture.template()
-        try templateRepo.saveTemplate(template)
-        sut.markForUpload(.template(template.id))
+    func test_upload_routine_isRetriedAfterRelaunchTogetherWithWorkouts() async throws {
+        let routine = Fixture.routine()
+        try routineRepo.saveRoutine(routine)
+        sut.markForUpload(.routine(routine.id))
         sut.markForUpload(.workout(try saveLocally("Push").id))
         cloud.syncError = TestError()
         let waitingWhileFailing = await sut.uploadPending()
@@ -316,19 +316,19 @@ final class SyncManagerTests: XCTestCase {
         let waiting = await sut.uploadPending()
 
         XCTAssertEqual(waiting, 0)
-        XCTAssertEqual(cloud.syncedTemplates, [template, template])
+        XCTAssertEqual(cloud.syncedRoutines, [routine, routine])
         XCTAssertEqual(cloud.syncedWorkouts.count, 2)
     }
 
-    func test_upload_deletedTemplate_isForgotten() async throws {
-        let template = Fixture.template()
-        try templateRepo.saveTemplate(template)
-        sut.markForUpload(.template(template.id))
-        try templateRepo.deleteTemplate(by: template.id)
+    func test_upload_deletedRoutine_isForgotten() async throws {
+        let routine = Fixture.routine()
+        try routineRepo.saveRoutine(routine)
+        sut.markForUpload(.routine(routine.id))
+        try routineRepo.deleteRoutine(by: routine.id)
 
         let waiting = await sut.uploadPending()
 
         XCTAssertEqual(waiting, 0)
-        XCTAssertTrue(cloud.syncedTemplates.isEmpty)
+        XCTAssertTrue(cloud.syncedRoutines.isEmpty)
     }
 }

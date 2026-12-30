@@ -1,11 +1,11 @@
 //
-//  TemplateExerciseDomainModel.swift
+//  RoutineExerciseDomainModel.swift
 //  Stax
 //
 
 import Foundation
 
-nonisolated struct TemplateExerciseDomainModel: Hashable, Codable, Sendable {
+nonisolated struct RoutineExerciseDomainModel: Hashable, Codable, Sendable {
     let id: String
     var orderIndex: Int16
     var setCount: Int16

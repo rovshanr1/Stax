@@ -1,26 +1,26 @@
 //
-//  TemplateDetailVM.swift
+//  RoutineDetailVM.swift
 //  Stax
 //
 
 import Foundation
 import Combine
 
-final class TemplateDetailVM {
+final class RoutineDetailVM {
     //MARK: - I/O Structs
     struct Input{
         let didTapStart: PassthroughSubject<Void, Never>
         let didTapEdit: PassthroughSubject<Void, Never>
-        let deleteTemplate: PassthroughSubject<Void, Never>
+        let deleteRoutine: PassthroughSubject<Void, Never>
     }
     
     struct Output{
         let title: CurrentValueSubject<String, Never>
         let countsText: CurrentValueSubject<String, Never>
-        let exercises: CurrentValueSubject<[TemplateExercisePresentationItem], Never>
-        let startWorkoutEvent: PassthroughSubject<WorkoutTemplateDomainModel, Never>
-        let editTemplateEvent: PassthroughSubject<WorkoutTemplateDomainModel, Never>
-        let templateDeletedEvent: PassthroughSubject<Void, Never>
+        let exercises: CurrentValueSubject<[RoutineExercisePresentationItem], Never>
+        let startWorkoutEvent: PassthroughSubject<RoutineDomainModel, Never>
+        let editRoutineEvent: PassthroughSubject<RoutineDomainModel, Never>
+        let routineDeletedEvent: PassthroughSubject<Void, Never>
         let errorMessage: PassthroughSubject<String, Never>
     }
     
@@ -29,29 +29,29 @@ final class TemplateDetailVM {
     let output: Output
     
     //MARK: - Dependencies
-    private let templateID: String
-    private let templateRepo: WorkoutTemplateRepositoryProtocol
+    private let routineID: String
+    private let routineRepo: RoutineRepositoryProtocol
     private let syncManager: SyncManagerInterface
     private let syncService: FirebaseSyncServiceInterface
     
     private var cancellables: Set<AnyCancellable> = []
     
-    init(templateID: String,
-         templateRepo: WorkoutTemplateRepositoryProtocol,
+    init(routineID: String,
+         routineRepo: RoutineRepositoryProtocol,
          syncManager: SyncManagerInterface,
          syncService: FirebaseSyncServiceInterface) {
-        self.templateID = templateID
-        self.templateRepo = templateRepo
+        self.routineID = routineID
+        self.routineRepo = routineRepo
         self.syncManager = syncManager
         self.syncService = syncService
         
-        self.input = .init(didTapStart: .init(), didTapEdit: .init(), deleteTemplate: .init())
+        self.input = .init(didTapStart: .init(), didTapEdit: .init(), deleteRoutine: .init())
         self.output = .init(title: .init(""),
                             countsText: .init(""),
                             exercises: .init([]),
                             startWorkoutEvent: .init(),
-                            editTemplateEvent: .init(),
-                            templateDeletedEvent: .init(),
+                            editRoutineEvent: .init(),
+                            routineDeletedEvent: .init(),
                             errorMessage: .init())
         
         transform()
@@ -59,41 +59,41 @@ final class TemplateDetailVM {
     
     //MARK: - Transform Method
     private func transform() {
-        templateRepo.templatePublisher
-            .compactMap { [templateID] templates in templates?.first { $0.id == templateID } }
-            .sink { [weak self] template in
-                self?.show(template)
+        routineRepo.routinePublisher
+            .compactMap { [routineID] routines in routines?.first { $0.id == routineID } }
+            .sink { [weak self] routine in
+                self?.show(routine)
             }
             .store(in: &cancellables)
         
         input.didTapStart
             .sink { [weak self] in
-                guard let self, let template = templateRepo.getTemplate(by: templateID) else { return }
-                output.startWorkoutEvent.send(template)
+                guard let self, let routine = routineRepo.getRoutine(by: routineID) else { return }
+                output.startWorkoutEvent.send(routine)
             }
             .store(in: &cancellables)
         
         input.didTapEdit
             .sink { [weak self] in
-                guard let self, let template = templateRepo.getTemplate(by: templateID) else { return }
-                output.editTemplateEvent.send(template)
+                guard let self, let routine = routineRepo.getRoutine(by: routineID) else { return }
+                output.editRoutineEvent.send(routine)
             }
             .store(in: &cancellables)
         
-        input.deleteTemplate
+        input.deleteRoutine
             .sink { [weak self] in
-                self?.deleteTemplate()
+                self?.deleteRoutine()
             }
             .store(in: &cancellables)
     }
     
-    private func show(_ template: WorkoutTemplateDomainModel) {
-        output.title.send(template.name)
-        output.countsText.send(template.countsText)
-        output.exercises.send(template.exercises.map { exercise in
+    private func show(_ routine: RoutineDomainModel) {
+        output.title.send(routine.name)
+        output.countsText.send(routine.countsText)
+        output.exercises.send(routine.exercises.map { exercise in
             let image = exercise.exercise?.exerciseImage ?? ""
             
-            return TemplateExercisePresentationItem(
+            return RoutineExercisePresentationItem(
                 id: exercise.id,
                 exerciseName: exercise.exercise?.name ?? "Unknown Exercise",
                 imageURL: image.isEmpty ? nil : image,
@@ -102,25 +102,25 @@ final class TemplateDetailVM {
         })
     }
     
-    private func deleteTemplate() {
+    private func deleteRoutine() {
         do {
-            try templateRepo.deleteTemplate(by: templateID)
+            try routineRepo.deleteRoutine(by: routineID)
         } catch {
             output.errorMessage.send(error.localizedDescription)
             return
         }
         
-        syncManager.cancelUpload(.template(templateID))
+        syncManager.cancelUpload(.routine(routineID))
         
         // The screen closes now, so the task must not depend on this view model
-        Task { [syncService, templateID] in
+        Task { [syncService, routineID] in
             do {
-                try await syncService.deleteTemplateFromCloud(templateId: templateID)
+                try await syncService.deleteRoutineFromCloud(routineId: routineID)
             } catch {
-                print("TemplateDetailVM: cloud delete failed: \(error)")
+                print("RoutineDetailVM: cloud delete failed: \(error)")
             }
         }
         
-        output.templateDeletedEvent.send()
+        output.routineDeletedEvent.send()
     }
 }

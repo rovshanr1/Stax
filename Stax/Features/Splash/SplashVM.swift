@@ -103,7 +103,7 @@ final class SplashVM{
  
         do {
             let result = try syncManager.restoreWorkouts(fetched.workouts)
-            let missingDefinitions = try syncManager.restoreTemplates(fetched.templates) + result.missingExerciseDefinitions
+            let missingDefinitions = try syncManager.restoreRoutines(fetched.routines) + result.missingExerciseDefinitions
             
             let isComplete = fetched.undecodableCount == 0 && missingDefinitions == 0
             if isComplete {

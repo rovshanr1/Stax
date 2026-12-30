@@ -1,12 +1,12 @@
 //
-//  TemplateEditorVM.swift
+//  RoutineEditorVM.swift
 //  Stax
 //
 
 import Foundation
 import Combine
 
-final class TemplateEditorVM {
+final class RoutineEditorVM {
     //MARK: - I/O Structs
     struct Input{
         let changeName: PassthroughSubject<String, Never>
@@ -23,7 +23,7 @@ final class TemplateEditorVM {
     struct Output{
         let title: String
         let initialName: String
-        let exercises: CurrentValueSubject<[TemplateEditorPresentationItem], Never>
+        let exercises: CurrentValueSubject<[RoutineEditorPresentationItem], Never>
         let canSave: CurrentValueSubject<Bool, Never>
         let confirmDiscardEvent: PassthroughSubject<Void, Never>
         let closeEvent: PassthroughSubject<Void, Never>
@@ -34,26 +34,26 @@ final class TemplateEditorVM {
     let input: Input
     let output: Output
     
-    private let original: WorkoutTemplateDomainModel
-    private var draft: WorkoutTemplateDomainModel {
+    private let original: RoutineDomainModel
+    private var draft: RoutineDomainModel {
         didSet { publishDraft() }
     }
     
     //MARK: - Dependencies
-    private let templateRepo: WorkoutTemplateRepositoryProtocol
+    private let routineRepo: RoutineRepositoryProtocol
     private let syncManager: SyncManagerInterface
     
     private var cancellables: Set<AnyCancellable> = []
     
-    init(template: WorkoutTemplateDomainModel,
-         templateRepo: WorkoutTemplateRepositoryProtocol,
+    init(routine: RoutineDomainModel,
+         routineRepo: RoutineRepositoryProtocol,
          syncManager: SyncManagerInterface) {
-        self.original = template
-        self.draft = template
-        self.templateRepo = templateRepo
+        self.original = routine
+        self.draft = routine
+        self.routineRepo = routineRepo
         self.syncManager = syncManager
         
-        let isStored = templateRepo.getTemplate(by: template.id) != nil
+        let isStored = routineRepo.getRoutine(by: routine.id) != nil
         
         self.input = .init(changeName: .init(),
                            addExercise: .init(),
@@ -63,8 +63,8 @@ final class TemplateEditorVM {
                            removeExercise: .init(),
                            didTapSave: .init(),
                            didTapCancel: .init())
-        self.output = .init(title: isStored ? "Edit Template" : "New Template",
-                            initialName: template.name,
+        self.output = .init(title: isStored ? "Edit Routine" : "New Routine",
+                            initialName: routine.name,
                             exercises: .init([]),
                             canSave: .init(false),
                             confirmDiscardEvent: .init(),
@@ -85,7 +85,7 @@ final class TemplateEditorVM {
         
         input.addExercise
             .sink { [weak self] exercise in
-                self?.draft.exercises.append(TemplateExerciseDomainModel(id: UUID().uuidString,
+                self?.draft.exercises.append(RoutineExerciseDomainModel(id: UUID().uuidString,
                                                                          orderIndex: 0,
                                                                          setCount: 3,
                                                                          restTime: 0,
@@ -148,7 +148,7 @@ final class TemplateEditorVM {
         output.exercises.send(draft.exercises.enumerated().map { index, exercise in
             let image = exercise.exercise?.exerciseImage ?? ""
             
-            return TemplateEditorPresentationItem(
+            return RoutineEditorPresentationItem(
                 id: exercise.id,
                 exerciseName: exercise.exercise?.name ?? "Unknown Exercise",
                 imageURL: image.isEmpty ? nil : image,
@@ -163,20 +163,20 @@ final class TemplateEditorVM {
     private func save() {
         guard output.canSave.value else { return }
         
-        var template = draft
-        template.name = trimmedName
-        for index in template.exercises.indices {
-            template.exercises[index].orderIndex = Int16(index)
+        var routine = draft
+        routine.name = trimmedName
+        for index in routine.exercises.indices {
+            routine.exercises[index].orderIndex = Int16(index)
         }
         
         do {
-            try templateRepo.saveTemplate(template)
+            try routineRepo.saveRoutine(routine)
         } catch {
             output.errorMessage.send(error.localizedDescription)
             return
         }
         
-        syncManager.markForUpload(.template(template.id))
+        syncManager.markForUpload(.routine(routine.id))
         Task { [syncManager] in await syncManager.uploadPending() }
         
         output.closeEvent.send()

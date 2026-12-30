@@ -114,7 +114,7 @@ Core Data entities, in `Core/Data/CoreData/Stax.xcdatamodeld`:
 Workout 1 ──< WorkoutExercise 1 ──< WorkoutSet
                     >── 1 Exercise
 
-WorkoutTemplate 1 ──< TemplateExercise >── 1 Exercise
+Routine 1 ──< RoutineExercise >── 1 Exercise
 ```
 
 | Entity | Meaning |
@@ -123,10 +123,10 @@ WorkoutTemplate 1 ──< TemplateExercise >── 1 Exercise
 | `Workout` | One session: name, date, duration, volume, sets, calories, description |
 | `WorkoutExercise` | An exercise within a workout, with a note and `orderIndex` |
 | `WorkoutSet` | Weight, reps, completion state and `orderIndex` |
-| `WorkoutTemplate` | A plan to start workouts from: name and creation date. |
-| `TemplateExercise` | An exercise within a template: set count, rest time and `orderIndex` |
+| `Routine` | A plan to start workouts from: name and creation date. |
+| `RoutineExercise` | An exercise within a routine: set count, rest time and `orderIndex` |
 
-- The current model version is `Stax 2`. Never change a released version: add a new one, so existing installs migrate automatically. A build with an older model cannot open a migrated store and crashes at launch.
+- The current model version is `Stax 3`. Version 2, never released, called routines templates; renaming identifiers carry its data over. Never change a released version: add a new one, so existing installs migrate automatically. A build with an older model cannot open a migrated store and crashes at launch.
 - Deleting a workout cascades to its exercises and sets. Catalogue entries are kept.
 - To-many relationships are unordered. Always sort by `orderIndex`.
 - `toDomain()` converts an entity to its domain struct (`WorkoutDomainModel` and so on). `WorkoutSessionMapper` does this for the active session and also adds previous values and totals.
@@ -140,7 +140,7 @@ The catalogue is 20 exercises in `Common/Resources/exercises_seed.json`. **Their
 - `DataRepository<T>`: generic Core Data access. `create()` and `deleteNow()` do not save. `delete(by:)` does. `saveNow()` is synchronous and throws.
 - `WorkoutRepository`: workout history. A fetched results controller with `duration > 0` feeds `workoutPublisher`, so Home and Profile refresh automatically.
 - `WorkoutSessionRepository` (`SessionServiceProtocol`): the active session. It is one shared instance reused for every session.
-- `WorkoutTemplateRepository`: templates, newest first through `templatePublisher`. `saveTemplate` creates or replaces by ID.
+- `RoutineRepository`: routines, newest first through `routinePublisher`. `saveRoutine` creates or replaces by ID.
 - `ExerciseRepository`: catalogue listing and name search.
 
 ### Firestore
@@ -148,7 +148,7 @@ The catalogue is 20 exercises in `Common/Resources/exercises_seed.json`. **Their
 ```
 users/{uid}                        id, name, email, profileImage, bio
 users/{uid}/workouts/{workoutId}   encoded WorkoutDomainModel, exercises and sets nested
-users/{uid}/templates/{templateId} encoded WorkoutTemplateDomainModel, exercises nested
+users/{uid}/routines/{routineId}   encoded RoutineDomainModel, exercises nested
 ```
 
 Workout documents are produced directly by `Codable`. Renaming or removing a field in a domain model, or adding a non-optional one, can break decoding of existing cloud data.
@@ -161,7 +161,7 @@ Workout documents are produced directly by `Codable`. Renaming or removing a fie
 | `isSeededFromFirebase` | Cloud restore finished; skip it on later launches |
 | `healthKitEnabled` | Apple Health sync preference |
 | `workoutsPendingUpload` | IDs of finished workouts whose current version is not in the cloud yet |
-| `templatesPendingUpload` | The same for templates |
+| `routinesPendingUpload` | The same for routines |
 | `workoutBeforeEditing` | Original of the workout being edited, as JSON |
 | `isAccountDeletionPending` | Set while an account is being deleted |
 
@@ -175,15 +175,15 @@ Workout documents are produced directly by `Codable`. Renaming or removing a fie
    1. Seed the exercise catalogue. This must come first, because restored workouts link to it.
    2. Undo an edit that was interrupted by closing the app.
    3. Delete abandoned workouts (no name and zero duration), left behind if the app was closed mid-session.
-   4. Upload waiting workouts and templates (see [Uploads](#uploads)). If `isSeededFromFirebase` is true, this runs in the background and launch continues.
-   5. If it is false, fetch cloud workouts and templates with an 8-second timeout and restore them. This is skipped while uploads are still waiting, because restoring would overwrite newer local changes.
+   4. Upload waiting workouts and routines (see [Uploads](#uploads)). If `isSeededFromFirebase` is true, this runs in the background and launch continues.
+   5. If it is false, fetch cloud workouts and routines with an 8-second timeout and restore them. This is skipped while uploads are still waiting, because restoring would overwrite newer local changes.
 4. The main tabs appear when both the animation and this work are finished.
 
 A failed or timed-out restore does not block launch; it is retried next time. `SyncManager.restoreWorkouts` saves once and rolls back on error. The flag is set only if every document decoded and every exercise definition was found.
 
 ### Logging a workout
 
-1. Starting a session creates a `Workout` with zero duration. From a template it also gets the exercises, empty sets and rest times; exercises missing from the catalogue are skipped. Changes made during the workout never reach the template. Every later change is written to Core Data immediately.
+1. Starting a session creates a `Workout` with zero duration. From a routine it also gets the exercises, empty sets and rest times; exercises missing from the catalogue are skipped. Changes made during the workout never reach the routine. Every later change is written to Core Data immediately.
 2. For an added or replaced exercise, the latest earlier workout containing it supplies the "previous" values.
 3. Completing a set goes through `WorkoutSetCompletionResolver`. Empty weight or reps are filled from the previous values. If a required value is still missing, the row shakes and the set stays incomplete. Only weighted exercises require weight.
 4. Volume is weight × reps over completed sets only.
@@ -195,7 +195,7 @@ Both timers calculate from dates rather than counting ticks, so they stay correc
 
 ### Uploads
 
-`SyncManager` uploads workouts and templates, told apart by `UploadItem`. Whoever changes an item marks it as waiting (for a workout, **Finish** does), and the mark is removed only when Firestore confirms the version that is on the device.
+`SyncManager` uploads workouts and routines, told apart by `UploadItem`. Whoever changes an item marks it as waiting (for a workout, **Finish** does), and the mark is removed only when Firestore confirms the version that is on the device.
 
 - Uploads run in the background after **Save**, on launch, when the app returns to the foreground, from **Retry** on Home, and before logout. Calls during a running upload join it.
 - Each upload times out after 8 seconds, because Firestore gives no answer while offline. It still sends the write once the connection is back, and that late answer removes the mark too.
@@ -213,15 +213,15 @@ Editing reopens the session screen with an existing workout ID, and the timer co
 - **Home** lists all finished workouts, with edit, share (plain text) and delete. Delete removes the local and the cloud copy.
 - **Detail** shows the summary, the muscle split (share of completed sets per muscle) and the sets.
 - **Profile** shows user info, all-time totals, the five latest workouts, and a chart of volume, duration or sets over a week, a month or three months.
-- **Workout** tab starts an empty workout and lists the templates. Tapping one opens a preview (`TemplateDetail`) with **Start Workout**, edit and delete, which removes the local and the cloud copy. **+** creates a template.
-- **Template editor** (`TemplateEditor`) creates and edits: name, exercises, their order, set counts and rest times. It works on a draft, so nothing is stored before **Save**, which also marks the template for upload. **Save as Template** in the workout menu on Home and Profile opens it prefilled with the completed sets of that workout.
+- **Workout** tab starts an empty workout and lists the routines. Tapping one opens a preview (`RoutineDetail`) with **Start Workout**, edit and delete, which removes the local and the cloud copy. **+** creates a routine.
+- **Routine editor** (`RoutineEditor`) creates and edits: name, exercises, their order, set counts and rest times. It works on a draft, so nothing is stored before **Save**, which also marks the routine for upload. **Save as Routine** in the workout menu on Home and Profile opens it prefilled with the completed sets of that workout.
 
 ### Account
 
 - **Profile photo:** the app sends a Firebase ID token to an external backend (URL in `ImageKitService`), which returns an ImageKit upload token. The resulting URL is saved in Firestore. That backend is not in this repository.
 - **Forgot password:** the login screen sends a Firebase reset link to the typed address.
 - **Change email:** Firebase sends a link to the new address and changes it only after the user opens it. `UserService.getUser` treats the Auth address as the correct one and updates the Firestore copy when they differ.
-- **Logout:** upload waiting workouts and templates. If some still cannot be uploaded, ask the user before continuing. Then wipe local data, sign out, then `MainCoordinator` builds a new container and shows authentication.
+- **Logout:** upload waiting workouts and routines. If some still cannot be uploaded, ask the user before continuing. Then wipe local data, sign out, then `MainCoordinator` builds a new container and shows authentication.
 - **Delete account:** needs the password and a 10-second wait. Reauthenticate, delete Firestore data, delete the Auth user, wipe local data, then follow the logout path.
 
 ## Known issues

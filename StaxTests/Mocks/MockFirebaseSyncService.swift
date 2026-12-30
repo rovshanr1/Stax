@@ -11,7 +11,7 @@ final class MockFirebaseSyncService: FirebaseSyncServiceInterface {
     var syncError: Error?
     var failingWorkoutIDs: Set<String> = []
     var syncDelay: TimeInterval = 0
-    var fetchResult: Result<CloudFetchResult, Error> = .success(CloudFetchResult(workouts: [], templates: [], undecodableCount: 0))
+    var fetchResult: Result<CloudFetchResult, Error> = .success(CloudFetchResult(workouts: [], routines: [], undecodableCount: 0))
     var fetchDelay: TimeInterval = 0
     var onFetch: (() -> Void)?
     var deleteDatabaseError: Error?
@@ -19,8 +19,8 @@ final class MockFirebaseSyncService: FirebaseSyncServiceInterface {
 
     private(set) var syncedWorkouts: [WorkoutDomainModel] = []
     private(set) var deletedWorkoutIDs: [String] = []
-    private(set) var syncedTemplates: [WorkoutTemplateDomainModel] = []
-    private(set) var deletedTemplateIDs: [String] = []
+    private(set) var syncedRoutines: [RoutineDomainModel] = []
+    private(set) var deletedRoutineIDs: [String] = []
     private(set) var fetchCallCount = 0
 
     func syncWorkoutToCloud(workout: WorkoutDomainModel) async throws {
@@ -32,13 +32,13 @@ final class MockFirebaseSyncService: FirebaseSyncServiceInterface {
         if failingWorkoutIDs.contains(workout.id) { throw TestError() }
     }
 
-    func syncTemplateToCloud(template: WorkoutTemplateDomainModel) async throws {
-        syncedTemplates.append(template)
+    func syncRoutineToCloud(routine: RoutineDomainModel) async throws {
+        syncedRoutines.append(routine)
         if let syncError { throw syncError }
     }
 
-    func deleteTemplateFromCloud(templateId: String) async throws {
-        deletedTemplateIDs.append(templateId)
+    func deleteRoutineFromCloud(routineId: String) async throws {
+        deletedRoutineIDs.append(routineId)
     }
 
     func deleteWorkoutFromCloud(workoutId: String) async throws {

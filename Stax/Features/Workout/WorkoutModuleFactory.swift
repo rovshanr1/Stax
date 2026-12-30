@@ -12,15 +12,15 @@ protocol WorkoutCoordinatorFactory{
     func makeWorkoutVC() -> WorkoutVC
     
     func makeWorkoutSessionCoordinator(navigationController: UINavigationController, workoutId: String?) -> WorkoutSessionCoordinator
-    func makeTemplateDetailCoordinator(navigationController: UINavigationController, templateID: String) -> TemplateDetailCoordinator
-    func makeTemplateEditorCoordinator(navigationController: UINavigationController, template: WorkoutTemplateDomainModel) -> TemplateEditorCoordinator
+    func makeRoutineDetailCoordinator(navigationController: UINavigationController, routineID: String) -> RoutineDetailCoordinator
+    func makeRoutineEditorCoordinator(navigationController: UINavigationController, routine: RoutineDomainModel) -> RoutineEditorCoordinator
 }
 
 struct DefaultWorkoutModuleFactory: WorkoutCoordinatorFactory {
     let dependency: AppDependencies
     
     func makeWorkoutVC() -> WorkoutVC {
-        WorkoutVC(viewModel: WorkoutViewModel(templateRepo: dependency.sharedTemplateRepo))
+        WorkoutVC(viewModel: WorkoutViewModel(routineRepo: dependency.sharedRoutineRepo))
     }
     
     func makeWorkoutSessionCoordinator(navigationController: UINavigationController, workoutId: String?) -> WorkoutSessionCoordinator {
@@ -28,13 +28,13 @@ struct DefaultWorkoutModuleFactory: WorkoutCoordinatorFactory {
         return WorkoutSessionCoordinator(navigationController, factory: sessionFactory, workoutId: workoutId)
     }
     
-    func makeTemplateDetailCoordinator(navigationController: UINavigationController, templateID: String) -> TemplateDetailCoordinator {
-        let factory = DefaultTemplateDetailFactory(dependency: dependency)
-        return TemplateDetailCoordinator(navigationController: navigationController, factory: factory, templateID: templateID)
+    func makeRoutineDetailCoordinator(navigationController: UINavigationController, routineID: String) -> RoutineDetailCoordinator {
+        let factory = DefaultRoutineDetailFactory(dependency: dependency)
+        return RoutineDetailCoordinator(navigationController: navigationController, factory: factory, routineID: routineID)
     }
     
-    func makeTemplateEditorCoordinator(navigationController: UINavigationController, template: WorkoutTemplateDomainModel) -> TemplateEditorCoordinator {
-        let factory = DefaultTemplateEditorFactory(dependency: dependency)
-        return TemplateEditorCoordinator(navigationController: navigationController, factory: factory, template: template)
+    func makeRoutineEditorCoordinator(navigationController: UINavigationController, routine: RoutineDomainModel) -> RoutineEditorCoordinator {
+        let factory = DefaultRoutineEditorFactory(dependency: dependency)
+        return RoutineEditorCoordinator(navigationController: navigationController, factory: factory, routine: routine)
     }
 }

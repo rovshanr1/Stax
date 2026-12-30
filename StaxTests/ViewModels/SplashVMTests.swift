@@ -62,7 +62,7 @@ final class SplashVMTests: XCTestCase {
         seeder.onSeed = { order.append("seed") }
         cloud.onFetch = { order.append("fetch") }
         let workout = Fixture.workout()
-        cloud.fetchResult = .success(CloudFetchResult(workouts: [workout], templates: [], undecodableCount: 0))
+        cloud.fetchResult = .success(CloudFetchResult(workouts: [workout], routines: [], undecodableCount: 0))
 
         await runToCompletion()
 
@@ -100,11 +100,11 @@ final class SplashVMTests: XCTestCase {
     }
 
     func test_start_incompleteRestore_isNotMarkedDone() async {
-        cloud.fetchResult = .success(CloudFetchResult(workouts: [], templates: [], undecodableCount: 1))
+        cloud.fetchResult = .success(CloudFetchResult(workouts: [], routines: [], undecodableCount: 1))
         await runToCompletion()
         XCTAssertFalse(isSeeded, "Undecodable documents")
 
-        cloud.fetchResult = .success(CloudFetchResult(workouts: [], templates: [], undecodableCount: 0))
+        cloud.fetchResult = .success(CloudFetchResult(workouts: [], routines: [], undecodableCount: 0))
         syncManager.restoreResult = SyncRestoreResult(restoredWorkouts: 1, skippedWorkouts: 0, missingExerciseDefinitions: 1)
         await runToCompletion()
         XCTAssertFalse(isSeeded, "Missing exercise definitions")
@@ -115,18 +115,18 @@ final class SplashVMTests: XCTestCase {
         XCTAssertEqual(syncManager.restored.count, 3)
     }
 
-    func test_start_restoresTemplates() async {
-        let template = Fixture.template()
-        cloud.fetchResult = .success(CloudFetchResult(workouts: [], templates: [template], undecodableCount: 0))
+    func test_start_restoresRoutines() async {
+        let routine = Fixture.routine()
+        cloud.fetchResult = .success(CloudFetchResult(workouts: [], routines: [routine], undecodableCount: 0))
 
-        syncManager.missingTemplateDefinitions = 1
+        syncManager.missingRoutineDefinitions = 1
         await runToCompletion()
         XCTAssertFalse(isSeeded, "Missing exercise definitions")
 
-        syncManager.missingTemplateDefinitions = 0
+        syncManager.missingRoutineDefinitions = 0
         await runToCompletion()
         XCTAssertTrue(isSeeded)
-        XCTAssertEqual(syncManager.restoredTemplates, [template, template])
+        XCTAssertEqual(syncManager.restoredRoutines, [routine, routine])
     }
 
     func test_start_deletesOnlyAbandonedWorkouts() async throws {

@@ -11,14 +11,14 @@ import Combine
 final class MockSyncManager: SyncManagerInterface {
     var restoreResult = SyncRestoreResult(restoredWorkouts: 0, skippedWorkouts: 0, missingExerciseDefinitions: 0)
     var restoreError: Error?
-    var missingTemplateDefinitions = 0
+    var missingRoutineDefinitions = 0
     let uploadStatus = CurrentValueSubject<UploadStatus, Never>(.idle)
     var uploadStatusPublisher: AnyPublisher<UploadStatus, Never> { uploadStatus.eraseToAnyPublisher() }
     var pendingCount = 0
     var onUploadPending: (() -> Void)?
     var log = CallLog()
 
-    private(set) var restoredTemplates: [WorkoutTemplateDomainModel] = []
+    private(set) var restoredRoutines: [RoutineDomainModel] = []
     private(set) var restored: [[WorkoutDomainModel]] = []
     private(set) var marked: [UploadItem] = []
     private(set) var cancelled: [UploadItem] = []
@@ -31,9 +31,9 @@ final class MockSyncManager: SyncManagerInterface {
         return restoreResult
     }
 
-    func restoreTemplates(_ cloudTemplates: [WorkoutTemplateDomainModel]) throws -> Int {
-        restoredTemplates.append(contentsOf: cloudTemplates)
-        return missingTemplateDefinitions
+    func restoreRoutines(_ cloudRoutines: [RoutineDomainModel]) throws -> Int {
+        restoredRoutines.append(contentsOf: cloudRoutines)
+        return missingRoutineDefinitions
     }
 
     func markForUpload(_ item: UploadItem) { marked.append(item) }

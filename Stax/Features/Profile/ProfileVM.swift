@@ -15,7 +15,7 @@ final class ProfileVM{
         let viewDidLoad: PassthroughSubject<Void, Never>
         let logoutTapped: PassthroughSubject<Void, Never>
         let shareWorkout: PassthroughSubject<String, Never>
-        let saveAsTemplate: PassthroughSubject<String, Never>
+        let saveAsRoutine: PassthroughSubject<String, Never>
         let deleteWorkout: PassthroughSubject<String, Never>
     }
     
@@ -29,7 +29,7 @@ final class ProfileVM{
         let errorMessage: PassthroughSubject<String, Never>
         let isLoading: CurrentValueSubject<Bool, Never>
         let showShareSheet: PassthroughSubject<String, Never>
-        let showTemplateEditor: PassthroughSubject<WorkoutTemplateDomainModel, Never>
+        let showRoutineEditor: PassthroughSubject<RoutineDomainModel, Never>
     }
     
     //MARK: - Properties
@@ -70,7 +70,7 @@ final class ProfileVM{
         self.input = .init( viewDidLoad: .init(),
                             logoutTapped: .init(),
                             shareWorkout: .init(),
-                            saveAsTemplate: .init(),
+                            saveAsRoutine: .init(),
                             deleteWorkout: .init()
         )
         
@@ -82,7 +82,7 @@ final class ProfileVM{
                              errorMessage: .init(),
                              isLoading: .init(false),
                              showShareSheet: .init(),
-                             showTemplateEditor: .init()
+                             showRoutineEditor: .init()
         )
         
         transform()
@@ -136,10 +136,10 @@ final class ProfileVM{
                 self.output.showShareSheet.send(shareText)
             }
             .store(in: &cancellables)
-        input.saveAsTemplate
+        input.saveAsRoutine
             .sink { [weak self] id in
                 guard let self, let workout = workoutRepo.getWorkout(by: id) else { return }
-                output.showTemplateEditor.send(WorkoutTemplateDomainModel(workout: workout))
+                output.showRoutineEditor.send(RoutineDomainModel(workout: workout))
             }
             .store(in: &cancellables)
         

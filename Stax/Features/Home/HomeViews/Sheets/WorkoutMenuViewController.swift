@@ -12,20 +12,20 @@ class WorkoutMenuViewController: UIViewController {
     enum Action{
         case edit
         case share
-        case saveAsTemplate
+        case saveAsRoutine
         case delete
     }
     
     //ContentView
     private let editActionView = CustomSheetButton()
     private let shareActionView = CustomSheetButton()
-    private let templateActionView = CustomSheetButton()
+    private let routineActionView = CustomSheetButton()
     private let deleteActionView = CustomSheetButton()
 
     var onActionSelected: ((Action) -> Void)?
     
     private lazy var stackView: UIStackView = {
-        let stackView = UIStackView(arrangedSubviews: [editActionView, shareActionView, templateActionView, deleteActionView])
+        let stackView = UIStackView(arrangedSubviews: [editActionView, shareActionView, routineActionView, deleteActionView])
         stackView.axis = .vertical
         stackView.distribution = .fillEqually
         stackView.spacing = 0.5
@@ -58,7 +58,7 @@ class WorkoutMenuViewController: UIViewController {
         
         editActionView.configButton(title: "Edit Workout", iconName: "pencil", textColor: .label)
         shareActionView.configButton(title: "Share Workout", iconName: "square.and.arrow.up", textColor: .label)
-        templateActionView.configButton(title: "Save as Template", iconName: "list.bullet.clipboard", textColor: .label)
+        routineActionView.configButton(title: "Save as Routine", iconName: "list.bullet.clipboard", textColor: .label)
         deleteActionView.configButton(title: "Delete Workout", iconName: "trash", textColor: .systemRed)
     }
     
@@ -73,9 +73,9 @@ class WorkoutMenuViewController: UIViewController {
             self.onActionSelected?(.share)
         }
         
-        templateActionView.buttonTapped = {[weak self] in
+        routineActionView.buttonTapped = {[weak self] in
             guard let self else {return}
-            self.onActionSelected?(.saveAsTemplate)
+            self.onActionSelected?(.saveAsRoutine)
         }
         
         deleteActionView.buttonTapped = {[weak self] in

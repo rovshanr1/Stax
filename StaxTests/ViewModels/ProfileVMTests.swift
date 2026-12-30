@@ -65,13 +65,13 @@ final class ProfileVMTests: XCTestCase {
         XCTAssertFalse(sut.output.isLoading.value)
     }
 
-    func test_profile_saveAsTemplate_opensEditorWithTheWorkout() {
+    func test_profile_saveAsRoutine_opensEditorWithTheWorkout() {
         workouts.stubbedWorkoutToReturn = Fixture.workout(name: "Leg Day")
         let sut = makeProfile()
         var names: [String] = []
-        sut.output.showTemplateEditor.sink { names.append($0.name) }.store(in: &cancellables)
+        sut.output.showRoutineEditor.sink { names.append($0.name) }.store(in: &cancellables)
 
-        sut.input.saveAsTemplate.send("W")
+        sut.input.saveAsRoutine.send("W")
 
         XCTAssertEqual(names, ["Leg Day"])
     }

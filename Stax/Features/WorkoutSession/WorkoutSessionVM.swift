@@ -56,7 +56,7 @@ final class WorkoutSessionViewModel{
     public private(set) var currentStats: (volume: Double, sets: Int) = (0, 0)
     
     private let workoutId: String?
-    private let template: WorkoutTemplateDomainModel?
+    private let routine: RoutineDomainModel?
     private var activeRestExerciseID: String?
     private var activeRestSetID: String?
     
@@ -67,14 +67,14 @@ final class WorkoutSessionViewModel{
           timerService: WorkoutTimerServiceProtocol = WorkoutTimerService(),
           restTimerService: RestTimerServiceProtocol = RestTimerService(),
           workoutId: String? = nil,
-          template: WorkoutTemplateDomainModel? = nil
+          routine: RoutineDomainModel? = nil
     ){
         self.sessionService = sessionService
         
         self.timerService = timerService
         self.restTimerService = restTimerService
         self.workoutId = workoutId
-        self.template = template
+        self.routine = routine
         
         self.input = .init(viewDidLoad: .init(),
                            viewDidAppear: .init(),
@@ -149,7 +149,7 @@ final class WorkoutSessionViewModel{
         input.viewDidLoad
             .sink { [weak self] in
                 guard let self else { return }
-                let sessionData = self.template.map { self.sessionService.setupSession(from: $0) }
+                let sessionData = self.routine.map { self.sessionService.setupSession(from: $0) }
                     ?? self.sessionService.setupSession(workoutID: self.workoutId)
                 self.timerService.setInitialTime(sessionData.initialDuration)
                 self.loadRestDurations()

@@ -54,14 +54,14 @@ final class WorkoutSessionVMTests: XCTestCase {
         XCTAssertEqual(timer.secondsElapsed, 1800)
     }
 
-    func test_viewDidLoad_withTemplate_startsFromIt() {
-        let template = Fixture.template()
+    func test_viewDidLoad_withRoutine_startsFromIt() {
+        let routine = Fixture.routine()
         sut = WorkoutSessionViewModel(sessionService: session, timerService: timer,
-                                      restTimerService: restTimer, template: template)
+                                      restTimerService: restTimer, routine: routine)
 
         sut.input.viewDidLoad.send()
 
-        XCTAssertEqual(session.startedTemplates, [template])
+        XCTAssertEqual(session.startedRoutines, [routine])
         XCTAssertTrue(session.setupWorkoutIDs.isEmpty)
     }
 

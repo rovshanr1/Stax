@@ -52,19 +52,19 @@ enum Fixture {
                            sets: sets, workoutExercises: exercises)
     }
 
-    static func templateExercise(id: String = UUID().uuidString,
+    static func routineExercise(id: String = UUID().uuidString,
                                  definition: ExerciseDomainModel? = nil,
                                  order: Int16 = 0,
                                  sets: Int16 = 3,
-                                 rest: Double = 0) -> TemplateExerciseDomainModel {
-        TemplateExerciseDomainModel(id: id, orderIndex: order, setCount: sets, restTime: rest, exercise: definition)
+                                 rest: Double = 0) -> RoutineExerciseDomainModel {
+        RoutineExerciseDomainModel(id: id, orderIndex: order, setCount: sets, restTime: rest, exercise: definition)
     }
 
-    static func template(id: String = UUID().uuidString,
+    static func routine(id: String = UUID().uuidString,
                          name: String = "Push Day",
                          createdAt: Date = Date(),
-                         exercises: [TemplateExerciseDomainModel] = []) -> WorkoutTemplateDomainModel {
-        WorkoutTemplateDomainModel(id: id, name: name, createdAt: createdAt, exercises: exercises)
+                         exercises: [RoutineExerciseDomainModel] = []) -> RoutineDomainModel {
+        RoutineDomainModel(id: id, name: name, createdAt: createdAt, exercises: exercises)
     }
 }
 

@@ -67,17 +67,17 @@ final class HomeVMTests: XCTestCase {
         XCTAssertEqual(mockWorkoutRepository.capturedDeletedWorkoutID, id, "Repository should be called with the correct workout ID")
     }
     
-    func test_saveAsTemplate_opensEditorWithTheWorkout() {
+    func test_saveAsRoutine_opensEditorWithTheWorkout() {
         mockWorkoutRepository.stubbedWorkoutToReturn = Fixture.workout(name: "Leg Day", exercises: [
             Fixture.exercise(definition: Fixture.definition(name: "Squat"), sets: [Fixture.set(done: true)])
         ])
-        var template: WorkoutTemplateDomainModel?
-        sut.output.showTemplateEditor.sink { template = $0 }.store(in: &cancellables)
+        var routine: RoutineDomainModel?
+        sut.output.showRoutineEditor.sink { routine = $0 }.store(in: &cancellables)
         
-        sut.input.saveAsTemplate.send("ABC-123")
+        sut.input.saveAsRoutine.send("ABC-123")
         
-        XCTAssertEqual(template?.name, "Leg Day")
-        XCTAssertEqual(template?.exercises.map { $0.exercise?.name }, ["Squat"])
+        XCTAssertEqual(routine?.name, "Leg Day")
+        XCTAssertEqual(routine?.exercises.map { $0.exercise?.name }, ["Squat"])
     }
     
     func test_deleteWorkout_cancelsItsUpload() {

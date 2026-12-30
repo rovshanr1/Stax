@@ -1,16 +1,16 @@
 //
-//  TemplateEditorView.swift
+//  RoutineEditorView.swift
 //  Stax
 //
 
 import UIKit
 import SnapKit
 
-final class TemplateEditorView: UIView {
+final class RoutineEditorView: UIView {
     var didTapAddButton: (() -> Void)?
     
     let nameTextField: StaxTextField = {
-        let textField = StaxTextField(type: .username, placeholderText: "Template name")
+        let textField = StaxTextField(type: .username, placeholderText: "Routine name")
         textField.font = .systemFont(ofSize: 20, weight: .semibold)
         textField.autocapitalizationType = .words
         textField.returnKeyType = .done
@@ -23,7 +23,7 @@ final class TemplateEditorView: UIView {
         tableView.separatorStyle = .none
         tableView.allowsSelection = false
         tableView.keyboardDismissMode = .onDrag
-        tableView.register(TemplateEditorCell.self, forCellReuseIdentifier: TemplateEditorCell.reuseIdentifier)
+        tableView.register(RoutineEditorCell.self, forCellReuseIdentifier: RoutineEditorCell.reuseIdentifier)
         return tableView
     }()
     

@@ -1,12 +1,12 @@
 //
-//  TemplateEditorVC.swift
+//  RoutineEditorVC.swift
 //  Stax
 //
 
 import UIKit
 import Combine
 
-final class TemplateEditorVC: UIViewController {
+final class RoutineEditorVC: UIViewController {
     //MARK: - Diffable Data Source
     nonisolated enum Section: Hashable, Sendable {
         case exercises
@@ -16,16 +16,16 @@ final class TemplateEditorVC: UIViewController {
     typealias DataSource = UITableViewDiffableDataSource<Section, String>
     typealias Snapshot = NSDiffableDataSourceSnapshot<Section, String>
     
-    var didSendEventClosure: ((TemplateEditorEvent) -> Void)?
+    var didSendEventClosure: ((RoutineEditorEvent) -> Void)?
     
-    private let viewModel: TemplateEditorVM
-    private let contentView = TemplateEditorView()
+    private let viewModel: RoutineEditorVM
+    private let contentView = RoutineEditorView()
     private var dataSource: DataSource!
     private var cancellables: Set<AnyCancellable> = []
     
     private lazy var saveButton = UIBarButtonItem(title: "Save", style: .done, target: self, action: #selector(saveTapped))
     
-    init(viewModel: TemplateEditorVM) {
+    init(viewModel: RoutineEditorVM) {
         self.viewModel = viewModel
         super.init(nibName: nil, bundle: nil)
     }
@@ -57,7 +57,7 @@ final class TemplateEditorVC: UIViewController {
     //MARK: - Setup
     private func configureDataSource() {
         dataSource = DataSource(tableView: contentView.tableView) { [weak self] tableView, indexPath, id in
-            let cell = tableView.dequeueReusableCell(withIdentifier: TemplateEditorCell.reuseIdentifier, for: indexPath) as! TemplateEditorCell
+            let cell = tableView.dequeueReusableCell(withIdentifier: RoutineEditorCell.reuseIdentifier, for: indexPath) as! RoutineEditorCell
             
             guard let self, let item = viewModel.output.exercises.value.first(where: { $0.id == id }) else { return cell }
             cell.configure(with: item)
@@ -135,7 +135,7 @@ final class TemplateEditorVC: UIViewController {
     private func confirmDiscard() {
         AlertManager.showConfirmationAlert(on: self,
                                            title: "Discard Changes?",
-                                           message: "Your changes to this template will be lost.",
+                                           message: "Your changes to this routine will be lost.",
                                            confirmTitle: "Discard",
                                            cancelTitle: "Keep Editing") { [weak self] in
             self?.didSendEventClosure?(.close)
@@ -162,7 +162,7 @@ final class TemplateEditorVC: UIViewController {
     }
     
     //MARK: - Update Snapshot
-    private func updateSnapshot(with items: [TemplateEditorPresentationItem]) {
+    private func updateSnapshot(with items: [RoutineEditorPresentationItem]) {
         let ids = items.map(\.id)
         let shownIDs = Set(dataSource.snapshot().itemIdentifiers)
         
@@ -176,7 +176,7 @@ final class TemplateEditorVC: UIViewController {
     }
 }
 
-extension TemplateEditorVC: UITextFieldDelegate {
+extension RoutineEditorVC: UITextFieldDelegate {
     func textFieldShouldReturn(_ textField: UITextField) -> Bool {
         textField.resignFirstResponder()
         return true

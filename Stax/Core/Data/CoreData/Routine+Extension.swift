@@ -1,18 +1,18 @@
 //
-//  WorkoutTemplate+Extension.swift
+//  Routine+Extension.swift
 //  Stax
 //
 
 import Foundation
 import CoreData
 
-extension WorkoutTemplate{
-    func toDomain() -> WorkoutTemplateDomainModel {
-        let exercises = (self.templateExercises as? Set<TemplateExercise> ?? [])
+extension Routine{
+    func toDomain() -> RoutineDomainModel {
+        let exercises = (self.routineExercises as? Set<RoutineExercise> ?? [])
             .sorted { $0.orderIndex < $1.orderIndex }
             .map { $0.toDomain() }
         
-        return WorkoutTemplateDomainModel(
+        return RoutineDomainModel(
             id: self.id?.uuidString ?? UUID().uuidString,
             name: self.name ?? "",
             createdAt: self.createdAt ?? Date(),
@@ -20,9 +20,9 @@ extension WorkoutTemplate{
     }
 }
 
-extension TemplateExercise{
-    func toDomain() -> TemplateExerciseDomainModel {
-        return TemplateExerciseDomainModel(
+extension RoutineExercise{
+    func toDomain() -> RoutineExerciseDomainModel {
+        return RoutineExerciseDomainModel(
             id: self.id?.uuidString ?? UUID().uuidString,
             orderIndex: self.orderIndex,
             setCount: self.setCount,

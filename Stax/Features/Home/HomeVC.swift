@@ -133,10 +133,10 @@ class HomeVC: UIViewController {
             }
             .store(in: &cancellables)
         
-        vm.output.showTemplateEditor
+        vm.output.showRoutineEditor
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] template in
-                self?.didSendEventClosure?(.presentTemplateEditor(template))
+            .sink { [weak self] routine in
+                self?.didSendEventClosure?(.presentRoutineEditor(routine))
             }
             .store(in: &cancellables)
         
@@ -170,8 +170,8 @@ class HomeVC: UIViewController {
                     self.didSendEventClosure?(.editWorkout(id: id))
                 case .share:
                     self.vm.input.shareWorkout.send(id)
-                case .saveAsTemplate:
-                    self.vm.input.saveAsTemplate.send(id)
+                case .saveAsRoutine:
+                    self.vm.input.saveAsRoutine.send(id)
                 case .delete:
                     self.vm.input.deleteWorkout.send(id)
                 }

@@ -2,7 +2,7 @@
 
 Start here before running, writing or reviewing tests. It records how the tests work, what has already been checked, and what to do next, so that nobody has to repeat the analysis. [`ARCHITECTURE.md`](ARCHITECTURE.md) describes the app itself, and [`CLAUDE.md`](CLAUDE.md) holds the rules for working on it.
 
-**Status on 2026-12-30:** 219 tests, all passing, on the `test` branch.
+**Status on 2026-12-30:** 220 tests, all passing, on the `test` branch.
 
 ## Read this first
 
@@ -63,7 +63,7 @@ The target is organized by layer. Put a new suite in the folder of the type it t
 | --- | --- |
 | `ViewModels/` | One suite per view model or closely related group. Mocks, except `SplashVMTests`, which also uses in-memory Core Data. |
 | `Services/` | `SyncManagerTests` (in-memory Core Data) and `TimerServiceTests` |
-| `Repositories/` | Session, history, template and mapper suites with in-memory Core Data. `ModelMigrationTests` opens an on-disk store written by an older model version; extend it when adding a version. |
+| `Repositories/` | Session, history, routine and mapper suites with in-memory Core Data. `ModelMigrationTests` opens an on-disk store written by an older model version; extend it when adding a version. |
 | `Logic/` | Calculators, formatters and the set-completion rules. No mocks. |
 | `Mocks/` | Mocks that record calls and can be told to fail |
 | `Support/` | Shared helpers |
@@ -101,7 +101,7 @@ Measured on 2026-12-30, before the account, profile, settings, exercise list and
 
 | Area | State |
 | --- | --- |
-| Session, history, template and sync repositories; `SplashVM` | Covered. Save failures in `WorkoutSessionRepository` are not. |
+| Session, history, routine and sync repositories; `SplashVM` | Covered. Save failures in `WorkoutSessionRepository` are not. |
 | View models | All covered, except `WorkoutViewModel`, which is empty |
 | Calculators, formatters, timers | Covered |
 | Other services (see [Next steps](#next-steps)) | No tests |

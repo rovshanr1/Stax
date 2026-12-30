@@ -1,18 +1,18 @@
 //
-//  TemplatePresentationItem.swift
+//  RoutinePresentationItem.swift
 //  Stax
 //
 
 import Foundation
 
-nonisolated struct TemplatePresentationItem: Hashable, Sendable{
+nonisolated struct RoutinePresentationItem: Hashable, Sendable{
     let id: String
     let name: String
     let exerciseNames: String
     let countsText: String
 }
 
-nonisolated struct TemplateExercisePresentationItem: Hashable, Sendable{
+nonisolated struct RoutineExercisePresentationItem: Hashable, Sendable{
     let id: String
     let exerciseName: String
     let imageURL: String?
@@ -20,7 +20,7 @@ nonisolated struct TemplateExercisePresentationItem: Hashable, Sendable{
     let restText: String?
 }
 
-nonisolated struct TemplateEditorPresentationItem: Hashable, Sendable{
+nonisolated struct RoutineEditorPresentationItem: Hashable, Sendable{
     let id: String
     let exerciseName: String
     let imageURL: String?

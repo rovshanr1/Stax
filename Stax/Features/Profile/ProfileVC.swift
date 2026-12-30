@@ -153,8 +153,8 @@ class ProfileVC: UIViewController {
                     self.didSendEventClosure?(.editWorkout(id: id))
                 case .share:
                     self.viewModel.input.shareWorkout.send(id)
-                case .saveAsTemplate:
-                    self.viewModel.input.saveAsTemplate.send(id)
+                case .saveAsRoutine:
+                    self.viewModel.input.saveAsRoutine.send(id)
                 case .delete:
                     self.viewModel.input.deleteWorkout.send(id)
                 }
@@ -228,10 +228,10 @@ class ProfileVC: UIViewController {
             }
             .store(in: &cancellables)
         
-        viewModel.output.showTemplateEditor
+        viewModel.output.showRoutineEditor
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] template in
-                self?.didSendEventClosure?(.presentTemplateEditor(template))
+            .sink { [weak self] routine in
+                self?.didSendEventClosure?(.presentRoutineEditor(routine))
             }
             .store(in: &cancellables)
         

@@ -1,13 +1,13 @@
 //
-//  TemplateExerciseCell.swift
+//  RoutineExerciseCell.swift
 //  Stax
 //
 
 import UIKit
 import SnapKit
 
-final class TemplateExerciseCell: UITableViewCell {
-    static let reuseIdentifier: String = "TemplateExerciseCell"
+final class RoutineExerciseCell: UITableViewCell {
+    static let reuseIdentifier: String = "RoutineExerciseCell"
     
     private let exerciseInfoView = ExerciseInfoView()
     
@@ -66,7 +66,7 @@ final class TemplateExerciseCell: UITableViewCell {
         }
     }
     
-    func configure(with item: TemplateExercisePresentationItem) {
+    func configure(with item: RoutineExercisePresentationItem) {
         exerciseInfoView.configure(title: item.exerciseName, image: item.imageURL)
         setsLabel.text = item.setsText
         restLabel.text = item.restText

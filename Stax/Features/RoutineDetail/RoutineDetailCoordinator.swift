@@ -1,35 +1,35 @@
 //
-//  TemplateDetailCoordinator.swift
+//  RoutineDetailCoordinator.swift
 //  Stax
 //
 
 import UIKit
 
-enum TemplateDetailEvent{
-    case startWorkout(WorkoutTemplateDomainModel)
-    case editTemplate(WorkoutTemplateDomainModel)
-    case templateDeleted
+enum RoutineDetailEvent{
+    case startWorkout(RoutineDomainModel)
+    case editRoutine(RoutineDomainModel)
+    case routineDeleted
     case dismiss
 }
 
-final class TemplateDetailCoordinator: Coordinator{
+final class RoutineDetailCoordinator: Coordinator{
     
     //Coordinator
     weak var finishDelegate: CoordinatorFinishDelegate?
     var childCoordinators: [Coordinator] = []
     var navigationController: UINavigationController
     
-    private let factory: TemplateDetailCoordinatorFactory
-    private let templateID: String
+    private let factory: RoutineDetailCoordinatorFactory
+    private let routineID: String
     
-    init(navigationController: UINavigationController, factory: TemplateDetailCoordinatorFactory, templateID: String) {
+    init(navigationController: UINavigationController, factory: RoutineDetailCoordinatorFactory, routineID: String) {
         self.navigationController = navigationController
         self.factory = factory
-        self.templateID = templateID
+        self.routineID = routineID
     }
     
     func start() {
-        let viewController = factory.makeTemplateDetailVC(templateID: templateID)
+        let viewController = factory.makeRoutineDetailVC(routineID: routineID)
         viewController.hidesBottomBarWhenPushed = true
         
         viewController.didSendEventClosure = { [weak self] event in
@@ -39,13 +39,13 @@ final class TemplateDetailCoordinator: Coordinator{
         navigationController.pushViewController(viewController, animated: true)
     }
     
-    private func handle(_ event: TemplateDetailEvent) {
+    private func handle(_ event: RoutineDetailEvent) {
         switch event {
-        case .startWorkout(let template):
-            showWorkoutSession(from: template)
-        case .editTemplate(let template):
-            showTemplateEditor(for: template)
-        case .templateDeleted:
+        case .startWorkout(let routine):
+            showWorkoutSession(from: routine)
+        case .editRoutine(let routine):
+            showRoutineEditor(for: routine)
+        case .routineDeleted:
             // Leaving the screen sends .dismiss
             navigationController.popViewController(animated: true)
         case .dismiss:
@@ -53,11 +53,11 @@ final class TemplateDetailCoordinator: Coordinator{
         }
     }
     
-    private func showWorkoutSession(from template: WorkoutTemplateDomainModel) {
+    private func showWorkoutSession(from routine: RoutineDomainModel) {
         let modalNav = UINavigationController()
         modalNav.modalPresentationStyle = .fullScreen
         
-        let sessionCoordinator = factory.makeWorkoutSessionCoordinator(navigationController: modalNav, template: template)
+        let sessionCoordinator = factory.makeWorkoutSessionCoordinator(navigationController: modalNav, routine: routine)
         sessionCoordinator.finishDelegate = self
         
         childCoordinators.append(sessionCoordinator)
@@ -66,11 +66,11 @@ final class TemplateDetailCoordinator: Coordinator{
         navigationController.present(modalNav, animated: true)
     }
     
-    private func showTemplateEditor(for template: WorkoutTemplateDomainModel) {
+    private func showRoutineEditor(for routine: RoutineDomainModel) {
         let modalNav = UINavigationController()
         modalNav.modalPresentationStyle = .fullScreen
         
-        let editorCoordinator = factory.makeTemplateEditorCoordinator(navigationController: modalNav, template: template)
+        let editorCoordinator = factory.makeRoutineEditorCoordinator(navigationController: modalNav, routine: routine)
         editorCoordinator.finishDelegate = self
         
         childCoordinators.append(editorCoordinator)
@@ -80,7 +80,7 @@ final class TemplateDetailCoordinator: Coordinator{
     }
 }
 
-extension TemplateDetailCoordinator: CoordinatorFinishDelegate{
+extension RoutineDetailCoordinator: CoordinatorFinishDelegate{
     func coordinatorDidFinish(childCoordinator: Coordinator) {
         childCoordinators = childCoordinators.filter({ $0 !== childCoordinator })
     }

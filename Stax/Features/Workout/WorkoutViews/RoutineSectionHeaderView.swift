@@ -1,15 +1,15 @@
 //
-//  TemplateSectionHeaderView.swift
+//  RoutineSectionHeaderView.swift
 //  Stax
 //
 
 import UIKit
 import SnapKit
 
-final class TemplateSectionHeaderView: UIView {
+final class RoutineSectionHeaderView: UIView {
     private let titleLabel: UILabel = {
         let label = UILabel()
-        label.text = "Templates"
+        label.text = "Routines"
         label.font = .systemFont(ofSize: 16, weight: .bold)
         label.textColor = .secondaryLabel
         return label

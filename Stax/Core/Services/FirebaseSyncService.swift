@@ -12,8 +12,8 @@ import FirebaseAuth
 protocol FirebaseSyncServiceInterface{
     func syncWorkoutToCloud(workout: WorkoutDomainModel) async throws
     func deleteWorkoutFromCloud(workoutId: String) async throws
-    func syncTemplateToCloud(template: WorkoutTemplateDomainModel) async throws
-    func deleteTemplateFromCloud(templateId: String) async throws
+    func syncRoutineToCloud(routine: RoutineDomainModel) async throws
+    func deleteRoutineFromCloud(routineId: String) async throws
     func fetchInitialDataFromCloud() async throws -> CloudFetchResult
     func deleteDataBaseFromFirebase() async throws
 }
@@ -29,7 +29,7 @@ enum FirebaseSyncError: LocalizedError {
 
 struct CloudFetchResult {
     let workouts: [WorkoutDomainModel]
-    let templates: [WorkoutTemplateDomainModel]
+    let routines: [RoutineDomainModel]
     let undecodableCount: Int
 }
 
@@ -47,22 +47,22 @@ final class FirebaseSyncService: FirebaseSyncServiceInterface {
         try await userCollection("workouts").document(workoutId).delete()
     }
     
-    //MARK: - Templates
-    func syncTemplateToCloud(template: WorkoutTemplateDomainModel) async throws {
-        try await save(template, id: template.id, in: "templates")
+    //MARK: - Routines
+    func syncRoutineToCloud(routine: RoutineDomainModel) async throws {
+        try await save(routine, id: routine.id, in: "routines")
     }
     
-    func deleteTemplateFromCloud(templateId: String) async throws {
-        try await userCollection("templates").document(templateId).delete()
+    func deleteRoutineFromCloud(routineId: String) async throws {
+        try await userCollection("routines").document(routineId).delete()
     }
     
     //MARK: - Restore
     func fetchInitialDataFromCloud() async throws -> CloudFetchResult {
         let (workouts, failedWorkouts) = try await fetchAll(WorkoutDomainModel.self, in: "workouts")
-        let (templates, failedTemplates) = try await fetchAll(WorkoutTemplateDomainModel.self, in: "templates")
+        let (routines, failedRoutines) = try await fetchAll(RoutineDomainModel.self, in: "routines")
         
-        return CloudFetchResult(workouts: workouts, templates: templates,
-                                undecodableCount: failedWorkouts + failedTemplates)
+        return CloudFetchResult(workouts: workouts, routines: routines,
+                                undecodableCount: failedWorkouts + failedRoutines)
     }
     
     //MARK: - Helpers
@@ -123,7 +123,7 @@ final class FirebaseSyncService: FirebaseSyncServiceInterface {
         batch.deleteDocument(userRootRef)
         
         
-        for collection in ["workouts", "templates"] {
+        for collection in ["workouts", "routines"] {
             let snapshot = try await userRootRef.collection(collection).getDocuments()
             
             for document in snapshot.documents {

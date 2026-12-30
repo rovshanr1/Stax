@@ -1,5 +1,5 @@
 //
-//  TemplateEditorVMTests.swift
+//  RoutineEditorVMTests.swift
 //  StaxTests
 //
 
@@ -8,22 +8,22 @@ import Combine
 @testable import Stax
 
 @MainActor
-final class TemplateEditorVMTests: XCTestCase {
+final class RoutineEditorVMTests: XCTestCase {
 
-    private var repo: MockWorkoutTemplateRepository!
+    private var repo: MockRoutineRepository!
     private var syncManager: MockSyncManager!
     private var cancellables = Set<AnyCancellable>()
     private var events: [String] = []
 
-    private let stored = Fixture.template(id: "T", name: "Push Day", createdAt: Date(timeIntervalSince1970: 0), exercises: [
-        Fixture.templateExercise(id: "A", definition: Fixture.definition(name: "Bench Press"), order: 0, sets: 4, rest: 90),
-        Fixture.templateExercise(id: "B", definition: Fixture.definition(name: "Fly"), order: 1),
-        Fixture.templateExercise(id: "C", definition: Fixture.definition(name: "Dip"), order: 2)
+    private let stored = Fixture.routine(id: "T", name: "Push Day", createdAt: Date(timeIntervalSince1970: 0), exercises: [
+        Fixture.routineExercise(id: "A", definition: Fixture.definition(name: "Bench Press"), order: 0, sets: 4, rest: 90),
+        Fixture.routineExercise(id: "B", definition: Fixture.definition(name: "Fly"), order: 1),
+        Fixture.routineExercise(id: "C", definition: Fixture.definition(name: "Dip"), order: 2)
     ])
 
     override func setUp() async throws {
         try await super.setUp()
-        repo = MockWorkoutTemplateRepository()
+        repo = MockRoutineRepository()
         syncManager = MockSyncManager()
         events = []
     }
@@ -35,8 +35,8 @@ final class TemplateEditorVMTests: XCTestCase {
         try await super.tearDown()
     }
 
-    private func makeSUT(_ template: WorkoutTemplateDomainModel) -> TemplateEditorVM {
-        let sut = TemplateEditorVM(template: template, templateRepo: repo, syncManager: syncManager)
+    private func makeSUT(_ routine: RoutineDomainModel) -> RoutineEditorVM {
+        let sut = RoutineEditorVM(routine: routine, routineRepo: repo, syncManager: syncManager)
         sut.output.closeEvent.sink { [weak self] in self?.events.append("close") }.store(in: &cancellables)
         sut.output.confirmDiscardEvent.sink { [weak self] in self?.events.append("confirm") }.store(in: &cancellables)
         sut.output.errorMessage.sink { [weak self] in self?.events.append($0) }.store(in: &cancellables)
@@ -45,8 +45,8 @@ final class TemplateEditorVMTests: XCTestCase {
 
     //MARK: - Create
     func test_new_needsNameAndExerciseToSave() {
-        let sut = makeSUT(WorkoutTemplateDomainModel())
-        XCTAssertEqual(sut.output.title, "New Template")
+        let sut = makeSUT(RoutineDomainModel())
+        XCTAssertEqual(sut.output.title, "New Routine")
         XCTAssertFalse(sut.output.canSave.value)
 
         sut.input.changeName.send("Legs")
@@ -63,7 +63,7 @@ final class TemplateEditorVMTests: XCTestCase {
     }
 
     func test_save_storesUploadsAndCloses() async {
-        let sut = makeSUT(WorkoutTemplateDomainModel())
+        let sut = makeSUT(RoutineDomainModel())
         sut.input.changeName.send(" Legs ")
         sut.input.addExercise.send(Fixture.definition(name: "Squat"))
         let id = sut.output.exercises.value[0].id
@@ -75,7 +75,7 @@ final class TemplateEditorVMTests: XCTestCase {
         XCTAssertEqual(repo.stored.map(\.name), ["Legs"])
         XCTAssertEqual(repo.stored.first?.exercises.map(\.setCount), [5])
         XCTAssertEqual(repo.stored.first?.exercises.map(\.restTime), [180])
-        XCTAssertEqual(syncManager.marked, repo.stored.map { .template($0.id) })
+        XCTAssertEqual(syncManager.marked, repo.stored.map { .routine($0.id) })
         XCTAssertEqual(events, ["close"])
         await waitUntil { self.syncManager.log.calls == ["uploadPending"] }
     }
@@ -94,7 +94,7 @@ final class TemplateEditorVMTests: XCTestCase {
     func test_edit_reordersAndRemoves_keepingIdentity() {
         repo.stored = [stored]
         let sut = makeSUT(stored)
-        XCTAssertEqual(sut.output.title, "Edit Template")
+        XCTAssertEqual(sut.output.title, "Edit Routine")
         XCTAssertEqual(sut.output.initialName, "Push Day")
 
         sut.input.moveExercise.send(("A", -1))
@@ -137,13 +137,13 @@ final class TemplateEditorVMTests: XCTestCase {
             Fixture.exercise(definition: nil, order: 3, sets: [Fixture.set(done: true)])
         ])
 
-        let template = WorkoutTemplateDomainModel(workout: workout)
+        let routine = RoutineDomainModel(workout: workout)
 
-        XCTAssertNotEqual(template.id, workout.id)
-        XCTAssertEqual(template.name, "Leg Day")
-        XCTAssertEqual(template.exercises.map { $0.exercise?.name }, ["Squat", "Leg Press"])
-        XCTAssertEqual(template.exercises.map(\.setCount), [2, 1])
-        XCTAssertEqual(template.exercises.map(\.restTime), [90, 0])
-        XCTAssertEqual(template.exercises.map(\.orderIndex), [0, 1])
+        XCTAssertNotEqual(routine.id, workout.id)
+        XCTAssertEqual(routine.name, "Leg Day")
+        XCTAssertEqual(routine.exercises.map { $0.exercise?.name }, ["Squat", "Leg Press"])
+        XCTAssertEqual(routine.exercises.map(\.setCount), [2, 1])
+        XCTAssertEqual(routine.exercises.map(\.restTime), [90, 0])
+        XCTAssertEqual(routine.exercises.map(\.orderIndex), [0, 1])
     }
 }

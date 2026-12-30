@@ -1,12 +1,12 @@
 //
-//  TemplateDetailView.swift
+//  RoutineDetailView.swift
 //  Stax
 //
 
 import UIKit
 import SnapKit
 
-final class TemplateDetailView: UIView {
+final class RoutineDetailView: UIView {
     var didTapStartButton: (() -> Void)?
     
     let countsLabel: UILabel = {
@@ -21,7 +21,7 @@ final class TemplateDetailView: UIView {
         tableView.backgroundColor = .clear
         tableView.separatorStyle = .none
         tableView.allowsSelection = false
-        tableView.register(TemplateExerciseCell.self, forCellReuseIdentifier: TemplateExerciseCell.reuseIdentifier)
+        tableView.register(RoutineExerciseCell.self, forCellReuseIdentifier: RoutineExerciseCell.reuseIdentifier)
         return tableView
     }()
     

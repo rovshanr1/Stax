@@ -1,25 +1,25 @@
 //
-//  TemplateEditorModuleFactory.swift
+//  RoutineEditorModuleFactory.swift
 //  Stax
 //
 
 import UIKit
 
-protocol TemplateEditorCoordinatorFactory{
-    func makeTemplateEditorVC(template: WorkoutTemplateDomainModel) -> TemplateEditorVC
+protocol RoutineEditorCoordinatorFactory{
+    func makeRoutineEditorVC(routine: RoutineDomainModel) -> RoutineEditorVC
     
     //Child
     func makeExerciseListCoordinator(navigationController: UINavigationController) -> ExerciseListCoordinator
 }
 
-struct DefaultTemplateEditorFactory: TemplateEditorCoordinatorFactory {
+struct DefaultRoutineEditorFactory: RoutineEditorCoordinatorFactory {
     let dependency: AppDependencies
     
-    func makeTemplateEditorVC(template: WorkoutTemplateDomainModel) -> TemplateEditorVC {
-        let viewModel = TemplateEditorVM(template: template,
-                                         templateRepo: dependency.sharedTemplateRepo,
+    func makeRoutineEditorVC(routine: RoutineDomainModel) -> RoutineEditorVC {
+        let viewModel = RoutineEditorVM(routine: routine,
+                                         routineRepo: dependency.sharedRoutineRepo,
                                          syncManager: dependency.sharedSyncManager)
-        return TemplateEditorVC(viewModel: viewModel)
+        return RoutineEditorVC(viewModel: viewModel)
     }
     
     func makeExerciseListCoordinator(navigationController: UINavigationController) -> ExerciseListCoordinator {

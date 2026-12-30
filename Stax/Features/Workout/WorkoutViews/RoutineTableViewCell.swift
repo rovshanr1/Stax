@@ -1,5 +1,5 @@
 //
-//  TemplateTableViewCell.swift
+//  RoutineTableViewCell.swift
 //  Stax
 //
 //  Created by Rovshan Rasulov on 02.12.25.
@@ -8,8 +8,8 @@
 import UIKit
 import SnapKit
 
-final class TemplateTableViewCell: UITableViewCell {
-   static let reuseIdentifier: String = "TemplateTableViewCell"
+final class RoutineTableViewCell: UITableViewCell {
+   static let reuseIdentifier: String = "RoutineTableViewCell"
     
     private let cardView: UIView = {
         let view = UIView()
@@ -92,7 +92,7 @@ final class TemplateTableViewCell: UITableViewCell {
         }
     }
     
-    func configure(with item: TemplatePresentationItem) {
+    func configure(with item: RoutinePresentationItem) {
         nameLabel.text = item.name
         exercisesLabel.text = item.exerciseNames
         exercisesLabel.isHidden = item.exerciseNames.isEmpty

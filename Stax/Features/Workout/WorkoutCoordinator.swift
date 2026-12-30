@@ -9,8 +9,8 @@ import UIKit
 
 enum WorkoutEvent{
     case startEmptyWorkout
-    case presentTemplate(id: String)
-    case createTemplate
+    case presentRoutine(id: String)
+    case createRoutine
 }
 
 
@@ -47,15 +47,15 @@ final class WorkoutCoordinator: Coordinator{
         switch event{
         case .startEmptyWorkout:
             self.showActiveWorkout()
-        case .presentTemplate(id: let id):
-            self.showTemplateDetail(for: id)
-        case .createTemplate:
-            self.showTemplateEditor(for: WorkoutTemplateDomainModel())
+        case .presentRoutine(id: let id):
+            self.showRoutineDetail(for: id)
+        case .createRoutine:
+            self.showRoutineEditor(for: RoutineDomainModel())
         }
     }
     
-    private func showTemplateDetail(for id: String){
-        let detailCoordinator = factory.makeTemplateDetailCoordinator(navigationController: navigationController, templateID: id)
+    private func showRoutineDetail(for id: String){
+        let detailCoordinator = factory.makeRoutineDetailCoordinator(navigationController: navigationController, routineID: id)
         detailCoordinator.finishDelegate = self
         
         childCoordinators.append(detailCoordinator)
@@ -75,11 +75,11 @@ final class WorkoutCoordinator: Coordinator{
         navigationController.present(modalNav, animated: true)
     }
     
-    private func showTemplateEditor(for template: WorkoutTemplateDomainModel) {
+    private func showRoutineEditor(for routine: RoutineDomainModel) {
         let modalNav = UINavigationController()
         modalNav.modalPresentationStyle = .fullScreen
         
-        let editorCoordinator = factory.makeTemplateEditorCoordinator(navigationController: modalNav, template: template)
+        let editorCoordinator = factory.makeRoutineEditorCoordinator(navigationController: modalNav, routine: routine)
         editorCoordinator.finishDelegate = self
         
         childCoordinators.append(editorCoordinator)

@@ -1,28 +1,28 @@
 //
-//  TemplateDetailVC.swift
+//  RoutineDetailVC.swift
 //  Stax
 //
 
 import UIKit
 import Combine
 
-final class TemplateDetailVC: UIViewController {
+final class RoutineDetailVC: UIViewController {
     //MARK: - Diffable Data Source
     nonisolated enum Section: Hashable, Sendable {
         case exercises
     }
     
-    typealias DataSource = UITableViewDiffableDataSource<Section, TemplateExercisePresentationItem>
-    typealias Snapshot = NSDiffableDataSourceSnapshot<Section, TemplateExercisePresentationItem>
+    typealias DataSource = UITableViewDiffableDataSource<Section, RoutineExercisePresentationItem>
+    typealias Snapshot = NSDiffableDataSourceSnapshot<Section, RoutineExercisePresentationItem>
     
-    var didSendEventClosure: ((TemplateDetailEvent) -> Void)?
+    var didSendEventClosure: ((RoutineDetailEvent) -> Void)?
     
-    private let viewModel: TemplateDetailVM
-    private let contentView = TemplateDetailView()
+    private let viewModel: RoutineDetailVM
+    private let contentView = RoutineDetailView()
     private var dataSource: DataSource!
     private var cancellables: Set<AnyCancellable> = []
     
-    init(viewModel: TemplateDetailVM) {
+    init(viewModel: RoutineDetailVM) {
         self.viewModel = viewModel
         super.init(nibName: nil, bundle: nil)
     }
@@ -55,20 +55,20 @@ final class TemplateDetailVC: UIViewController {
     
     //MARK: - Setup
     private func setupMenu() {
-        let edit = UIAction(title: "Edit Template", image: UIImage(systemName: "pencil")) { [weak self] _ in
+        let edit = UIAction(title: "Edit Routine", image: UIImage(systemName: "pencil")) { [weak self] _ in
             self?.viewModel.input.didTapEdit.send()
         }
-        let delete = UIAction(title: "Delete Template", image: UIImage(systemName: "trash"), attributes: .destructive) { [weak self] _ in
+        let delete = UIAction(title: "Delete Routine", image: UIImage(systemName: "trash"), attributes: .destructive) { [weak self] _ in
             self?.confirmDeletion()
         }
         let item = UIBarButtonItem(image: UIImage(systemName: "ellipsis"), menu: UIMenu(children: [edit, delete]))
-        item.accessibilityLabel = "Template options"
+        item.accessibilityLabel = "Routine options"
         navigationItem.rightBarButtonItem = item
     }
     
     private func configureDataSource() {
         dataSource = DataSource(tableView: contentView.tableView) { tableView, indexPath, item in
-            let cell = tableView.dequeueReusableCell(withIdentifier: TemplateExerciseCell.reuseIdentifier, for: indexPath) as! TemplateExerciseCell
+            let cell = tableView.dequeueReusableCell(withIdentifier: RoutineExerciseCell.reuseIdentifier, for: indexPath) as! RoutineExerciseCell
             cell.configure(with: item)
             return cell
         }
@@ -97,12 +97,12 @@ final class TemplateDetailVC: UIViewController {
             .sink { [weak self] in self?.didSendEventClosure?(.startWorkout($0)) }
             .store(in: &cancellables)
         
-        viewModel.output.editTemplateEvent
-            .sink { [weak self] in self?.didSendEventClosure?(.editTemplate($0)) }
+        viewModel.output.editRoutineEvent
+            .sink { [weak self] in self?.didSendEventClosure?(.editRoutine($0)) }
             .store(in: &cancellables)
         
-        viewModel.output.templateDeletedEvent
-            .sink { [weak self] in self?.didSendEventClosure?(.templateDeleted) }
+        viewModel.output.routineDeletedEvent
+            .sink { [weak self] in self?.didSendEventClosure?(.routineDeleted) }
             .store(in: &cancellables)
         
         viewModel.output.errorMessage
@@ -115,16 +115,16 @@ final class TemplateDetailVC: UIViewController {
     
     private func confirmDeletion() {
         AlertManager.showConfirmationAlert(on: self,
-                                           title: "Delete Template?",
+                                           title: "Delete Routine?",
                                            message: "Workouts you started from it are kept.",
                                            confirmTitle: "Delete",
                                            cancelTitle: "Cancel") { [weak self] in
-            self?.viewModel.input.deleteTemplate.send()
+            self?.viewModel.input.deleteRoutine.send()
         }
     }
     
     //MARK: - Update Snapshot
-    private func updateSnapshot(with items: [TemplateExercisePresentationItem]) {
+    private func updateSnapshot(with items: [RoutineExercisePresentationItem]) {
         var snapshot = Snapshot()
         snapshot.appendSections([.exercises])
         snapshot.appendItems(items, toSection: .exercises)

@@ -15,7 +15,7 @@ final class HomeVM {
         let viewDidLoad: PassthroughSubject<Void, Never>
         let deleteWorkout: PassthroughSubject<String, Never>
         let shareWorkout: PassthroughSubject<String, Never>
-        let saveAsTemplate: PassthroughSubject<String, Never>
+        let saveAsRoutine: PassthroughSubject<String, Never>
         let retryUpload: PassthroughSubject<Void, Never>
     }
     
@@ -23,7 +23,7 @@ final class HomeVM {
     struct Output{
         let workouts: CurrentValueSubject<[HomeWorkoutPresentationItem]?, Never>
         let showShareSheet: PassthroughSubject<String, Never>
-        let showTemplateEditor: PassthroughSubject<WorkoutTemplateDomainModel, Never>
+        let showRoutineEditor: PassthroughSubject<RoutineDomainModel, Never>
         let uploadStatus: CurrentValueSubject<UploadStatus, Never>
     }
     
@@ -50,12 +50,12 @@ final class HomeVM {
         self.input = .init(viewDidLoad: .init(),
                            deleteWorkout: .init(),
                            shareWorkout: .init(),
-                           saveAsTemplate: .init(),
+                           saveAsRoutine: .init(),
                            retryUpload: .init()
         )
         self.output = .init(workouts: .init(nil),
                             showShareSheet: .init(),
-                            showTemplateEditor: .init(),
+                            showRoutineEditor: .init(),
                             uploadStatus: .init(.idle)
         )
         
@@ -89,10 +89,10 @@ final class HomeVM {
                 self.output.showShareSheet.send(shareText)
             }
             .store(in: &cancellables)
-        input.saveAsTemplate
+        input.saveAsRoutine
             .sink { [weak self] id in
                 guard let self, let workout = workoutRepo.getWorkout(by: id) else { return }
-                output.showTemplateEditor.send(WorkoutTemplateDomainModel(workout: workout))
+                output.showRoutineEditor.send(RoutineDomainModel(workout: workout))
             }
             .store(in: &cancellables)
         input.retryUpload
