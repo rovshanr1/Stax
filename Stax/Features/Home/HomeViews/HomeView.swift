@@ -20,6 +20,8 @@ class HomeUIView: UIView {
         return collectionView
     }()
     
+    let uploadStatusView = UploadStatusView()
+    
     override init(frame: CGRect) {
         super.init(frame: frame)
         backgroundColor = .systemBackground
@@ -36,6 +38,26 @@ class HomeUIView: UIView {
         addSubview(collectionView)
         collectionView.snp.makeConstraints { (make) in
             make.edges.equalToSuperview()
+        }
+        
+        addSubview(uploadStatusView)
+        uploadStatusView.snp.makeConstraints { (make) in
+            make.top.equalTo(safeAreaLayoutGuide)
+            make.leading.trailing.equalToSuperview()
+        }
+    }
+    
+    func configureUploadStatus(_ status: UploadStatus) {
+        uploadStatusView.configure(status)
+        
+        // The message is taller than the line, so the list moves down to stay readable
+        let inset = uploadStatusView.isShowingMessage ? UploadStatusView.messageHeight : 0
+        guard collectionView.contentInset.top != inset else { return }
+        
+        let isAtTop = collectionView.contentOffset.y <= -collectionView.adjustedContentInset.top
+        collectionView.contentInset.top = inset
+        if isAtTop {
+            collectionView.contentOffset.y = -collectionView.adjustedContentInset.top
         }
     }
     

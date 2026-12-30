@@ -27,6 +27,7 @@ struct DefaultHomeModuleFactory: HomeCoordinatorFactory{
         let vm = HomeVM(
             workoutRepo: dependency.sharedWorkoutRepo,
             shareService: dependency.shareService,
+            syncManager: dependency.sharedSyncManager,
             synService: dependency.sharedFirebaseService)
         
         let vc = HomeVC(vm: vm)

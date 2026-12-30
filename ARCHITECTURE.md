@@ -181,13 +181,18 @@ A failed or timed-out restore does not block launch; it is retried next time. `S
 4. Volume is weight × reps over completed sets only.
 5. If the exercise has a rest duration, completing a set starts the rest timer, except for the exercise's last set. Undoing that set stops it. Rest durations are held in memory for the session only.
 6. **Finish** needs at least one completed set, when editing too. Otherwise an alert is shown and the session continues. It then stores the duration and opens the summary. Calories are estimated at a flat 6 kcal per minute.
-7. **Save** runs in sequence: Core Data, Firestore, then Apple Health if enabled. Cloud and Health failures show a warning but keep the local workout. Health entries carry the workout ID, so saving an edited workout replaces its entry.
+7. **Save** writes to Core Data, starts the upload in the background, then writes to Apple Health if enabled, and closes the screen. A Health failure shows a warning but keeps the workout. Health entries carry the workout ID, so saving an edited workout replaces its entry.
 
 Both timers calculate from dates rather than counting ticks, so they stay correct after the app is suspended.
 
 ### Uploads
 
-`SyncManager` handles every workout upload. **Finish** marks the workout as waiting, and the mark is removed only when Firestore confirms the upload. Waiting workouts are tried again on launch and before logout. Each upload times out after 8 seconds, because Firestore gives no answer while offline.
+`SyncManager` handles every workout upload. **Finish** marks the workout as waiting, and the mark is removed only when Firestore confirms the version that is on the device.
+
+- Uploads run in the background after **Save**, on launch, when the app returns to the foreground, from **Retry** on Home, and before logout. Calls during a running upload join it.
+- Each upload times out after 8 seconds, because Firestore gives no answer while offline. It still sends the write once the connection is back, and that late answer removes the mark too.
+- `holdUpload(of:)` keeps the workout of the open session out of uploads until it is saved or cancelled. Without it, a discarded workout could stay in the cloud.
+- Home shows `uploadStatusPublisher` below the navigation bar: a moving line while uploading, a message with **Retry** if workouts are still waiting.
 
 ### Editing a workout
 
@@ -222,7 +227,6 @@ Found by reading the code on 2026-12-29 unless marked otherwise. Confirm each on
 
 **Behaviour**
 
-- Saving offline keeps the summary screen open for up to 8 seconds, until the upload times out.
 
 **Configuration and cleanup**
 

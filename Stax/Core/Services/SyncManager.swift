@@ -15,12 +15,23 @@ struct SyncRestoreResult{
     let missingExerciseDefinitions: Int
 }
 
+enum UploadStatus: Equatable {
+    case idle
+    case uploading
+    case waiting(Int)
+}
+
 protocol SyncManagerInterface{
+    var uploadStatusPublisher: AnyPublisher<UploadStatus, Never> { get }
+    
     func restoreWorkouts(_ cloudWorkouts: [WorkoutDomainModel]) throws -> SyncRestoreResult
     
     /// Remembers that the cloud does not have the current version of this workout yet
     func markForUpload(workoutID: String)
-    func upload(_ workout: WorkoutDomainModel) async throws
+    func cancelUpload(workoutID: String)
+    /// Keeps the workout of the open session out of uploads, because it may still change or be discarded.
+    /// Pass nil once it is saved or cancelled.
+    func holdUpload(of workoutID: String?)
     /// Tries every waiting workout again and returns how many are still waiting
     @discardableResult
     func uploadPendingWorkouts() async -> Int
@@ -35,6 +46,17 @@ final class SyncManager: SyncManagerInterface{
     private let firebaseSyncService: FirebaseSyncServiceInterface
     private let userDefaults: UserDefaults
     private let uploadTimeout: TimeInterval
+    
+    //Upload state
+    private let uploadStatusSubject = CurrentValueSubject<UploadStatus, Never>(.idle)
+    private var uploadTask: Task<Void, Never>?
+    private var heldWorkoutID: String?
+    /// Grows with every change, so an upload can tell whether it still carries the latest version
+    private var revisions: [String: Int] = [:]
+    
+    var uploadStatusPublisher: AnyPublisher<UploadStatus, Never> {
+        uploadStatusSubject.removeDuplicates().eraseToAnyPublisher()
+    }
     
     private var cancellables: Set<AnyCancellable> = []
     
@@ -98,30 +120,48 @@ final class SyncManager: SyncManagerInterface{
     }
     
     func markForUpload(workoutID: String) {
+        revisions[workoutID, default: 0] += 1
+        
         guard !pendingWorkoutIDs.contains(workoutID) else { return }
         pendingWorkoutIDs.append(workoutID)
     }
     
-    func upload(_ workout: WorkoutDomainModel) async throws {
-        markForUpload(workoutID: workout.id)
-        
-        try await withTimeout(seconds: uploadTimeout) { [firebaseSyncService] in
-            try await firebaseSyncService.syncWorkoutToCloud(workout: workout)
-        }
-        
-        pendingWorkoutIDs.removeAll { $0 == workout.id }
+    func cancelUpload(workoutID: String) {
+        pendingWorkoutIDs.removeAll { $0 == workoutID }
+        publishUploadStatus()
+    }
+    
+    func holdUpload(of workoutID: String?) {
+        heldWorkoutID = workoutID
     }
     
     func uploadPendingWorkouts() async -> Int {
-        for id in pendingWorkoutIDs {
+        // A call during a running upload joins it. The loop also picks up workouts marked meanwhile
+        let task = uploadTask ?? Task { await uploadAll() }
+        uploadTask = task
+        await task.value
+        
+        return pendingWorkoutIDs.count
+    }
+    
+    private func uploadAll() async {
+        var triedRevisions: [String: Int] = [:]
+        
+        while let id = pendingWorkoutIDs.first(where: {
+            $0 != heldWorkoutID && triedRevisions[$0] != revisions[$0, default: 0]
+        }) {
             guard let workout = workoutRepo.fetch(by: id) else {
                 // Deleted in the meantime
                 pendingWorkoutIDs.removeAll { $0 == id }
                 continue
             }
             
+            let revision = revisions[id, default: 0]
+            triedRevisions[id] = revision
+            uploadStatusSubject.send(.uploading)
+            
             do {
-                try await upload(workout.toDomain())
+                try await upload(workout.toDomain(), revision: revision)
             } catch is TimeoutError {
                 print("SyncManager: no answer from the cloud, uploads will be retried later")
                 break
@@ -130,7 +170,28 @@ final class SyncManager: SyncManagerInterface{
             }
         }
         
-        return pendingWorkoutIDs.count
+        uploadTask = nil
+        publishUploadStatus()
+    }
+    
+    private func upload(_ workout: WorkoutDomainModel, revision: Int) async throws {
+        try await withTimeout(seconds: uploadTimeout) { [self] in
+            try await firebaseSyncService.syncWorkoutToCloud(workout: workout)
+            // Runs even after the timeout: Firestore answers once the connection is back
+            confirmUpload(workoutID: workout.id, revision: revision)
+        }
+    }
+    
+    private func confirmUpload(workoutID: String, revision: Int) {
+        guard revisions[workoutID, default: 0] == revision else { return }
+        pendingWorkoutIDs.removeAll { $0 == workoutID }
+        publishUploadStatus()
+    }
+    
+    private func publishUploadStatus() {
+        guard uploadTask == nil else { return }
+        let count = pendingWorkoutIDs.count
+        uploadStatusSubject.send(count == 0 ? .idle : .waiting(count))
     }
     
     //MARK: - Private methods
