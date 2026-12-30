@@ -101,6 +101,20 @@ class SettingsVC: UIViewController {
             }
             .store(in: &cancellables)
         
+        vm.output.isLoading
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] isLoading in
+                self?.showIndicator(isLoading)
+            }
+            .store(in: &cancellables)
+        
+        vm.output.unsyncedWorkoutsFound
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] count in
+                self?.confirmLogoutWithoutUpload(count: count)
+            }
+            .store(in: &cancellables)
+        
         vm.output.settingData
             .receive(on: DispatchQueue.main)
             .sink { [weak self] data in
@@ -119,6 +133,28 @@ class SettingsVC: UIViewController {
         
         vm.input.viewDidLoad.send()
         
+    }
+    
+    private func showIndicator(_ isLoading: Bool){
+        if isLoading {
+            LoadingManager.shared.show()
+        } else {
+            LoadingManager.shared.hide()
+        }
+    }
+    
+    private func confirmLogoutWithoutUpload(count: Int) {
+        let workouts = count == 1 ? "1 workout has" : "\(count) workouts have"
+        
+        AlertManager.showConfirmationAlert(
+            on: self,
+            title: "Workouts Not Backed Up",
+            message: "\(workouts) not been saved to the cloud. If you log out now, you may lose them. Check your connection and try again.",
+            confirmTitle: "Log Out Anyway",
+            cancelTitle: "Cancel"
+        ) { [weak self] in
+            self?.vm.input.logoutWithoutUploadConfirmed.send()
+        }
     }
     
     //MARK: - DiffiableDataSource Configuration

@@ -17,6 +17,13 @@ struct SyncRestoreResult{
 
 protocol SyncManagerInterface{
     func restoreWorkouts(_ cloudWorkouts: [WorkoutDomainModel]) throws -> SyncRestoreResult
+    
+    /// Remembers that the cloud does not have the current version of this workout yet
+    func markForUpload(workoutID: String)
+    func upload(_ workout: WorkoutDomainModel) async throws
+    /// Tries every waiting workout again and returns how many are still waiting
+    @discardableResult
+    func uploadPendingWorkouts() async -> Int
 }
 
 final class SyncManager: SyncManagerInterface{
@@ -25,19 +32,28 @@ final class SyncManager: SyncManagerInterface{
     private let exerciseRepo: DataRepository<WorkoutExercise>
     private let setRepo: DataRepository<WorkoutSet>
     private let exerciseDefRepo: DataRepository<Exercise>
+    private let firebaseSyncService: FirebaseSyncServiceInterface
+    private let userDefaults: UserDefaults
+    private let uploadTimeout: TimeInterval
     
     private var cancellables: Set<AnyCancellable> = []
     
     init(workoutRepo: DataRepository<Workout>,
          exerciseRepo: DataRepository<WorkoutExercise>,
          setRepo: DataRepository<WorkoutSet>,
-         exercise: DataRepository<Exercise>
+         exercise: DataRepository<Exercise>,
+         firebaseSyncService: FirebaseSyncServiceInterface,
+         userDefaults: UserDefaults = .standard,
+         uploadTimeout: TimeInterval = 8
     ) {
         
         self.workoutRepo = workoutRepo
         self.exerciseRepo = exerciseRepo
         self.setRepo = setRepo
         self.exerciseDefRepo = exercise
+        self.firebaseSyncService = firebaseSyncService
+        self.userDefaults = userDefaults
+        self.uploadTimeout = uploadTimeout
     }
     
     func restoreWorkouts(_ cloudWorkouts: [WorkoutDomainModel]) throws -> SyncRestoreResult {
@@ -74,6 +90,48 @@ final class SyncManager: SyncManagerInterface{
                                     skippedWorkouts: skipped,
                                     missingExerciseDefinitions: missingDefinitions)
        }
+    
+    //MARK: - Upload
+    private var pendingWorkoutIDs: [String] {
+        get { userDefaults.stringArray(forKey: UserDefaultsKeys.workoutsPendingUpload) ?? [] }
+        set { userDefaults.set(newValue, forKey: UserDefaultsKeys.workoutsPendingUpload) }
+    }
+    
+    func markForUpload(workoutID: String) {
+        guard !pendingWorkoutIDs.contains(workoutID) else { return }
+        pendingWorkoutIDs.append(workoutID)
+    }
+    
+    func upload(_ workout: WorkoutDomainModel) async throws {
+        markForUpload(workoutID: workout.id)
+        
+        try await withTimeout(seconds: uploadTimeout) { [firebaseSyncService] in
+            try await firebaseSyncService.syncWorkoutToCloud(workout: workout)
+        }
+        
+        pendingWorkoutIDs.removeAll { $0 == workout.id }
+    }
+    
+    func uploadPendingWorkouts() async -> Int {
+        for id in pendingWorkoutIDs {
+            guard let workout = workoutRepo.fetch(by: id) else {
+                // Deleted in the meantime
+                pendingWorkoutIDs.removeAll { $0 == id }
+                continue
+            }
+            
+            do {
+                try await upload(workout.toDomain())
+            } catch is TimeoutError {
+                print("SyncManager: no answer from the cloud, uploads will be retried later")
+                break
+            } catch {
+                print("SyncManager: upload of \(id) failed: \(error)")
+            }
+        }
+        
+        return pendingWorkoutIDs.count
+    }
     
     //MARK: - Private methods
     private func hasValidIDs(_ workout: WorkoutDomainModel) -> Bool {

@@ -21,6 +21,7 @@ final class SettingsVM {
         let viewDidLoad: PassthroughSubject<Void, Never>
         let itemTapped: PassthroughSubject<SettingsItem, Never>
         let logoutTapped: PassthroughSubject<Void, Never>
+        let logoutWithoutUploadConfirmed: PassthroughSubject<Void, Never>
         let toggleHealthKit: PassthroughSubject<Bool, Never>
     }
     
@@ -31,6 +32,7 @@ final class SettingsVM {
         let settingData: CurrentValueSubject<[(SettingsSection, [SettingsItem])], Never>
         let preferencesOnTapped: PassthroughSubject<AccountEvent, Never>
         let logoutCompleted: PassthroughSubject<Void, Never>
+        let unsyncedWorkoutsFound: PassthroughSubject<Int, Never>
     }
     
     let input: Input
@@ -41,18 +43,21 @@ final class SettingsVM {
     //Services
     private let authService: AuthServiceProtocol
     private let userManager: UserManager
+    private let syncManager: SyncManagerInterface
     private let healthKitManager: HealthKitServiceInterface
     private var preferencesService: AppPreferencesServiceInterface
     private let wipeService: UserDataWipeServiceProtocol
     
     init(userService: UserServiceProtocol = UserService(),
          userManager: UserManager,
+         syncManager: SyncManagerInterface,
          healthKitManager: HealthKitServiceInterface = HealthKitService(),
          preferancesService: AppPreferencesServiceInterface = AppPreferencesService(),
          authService: AuthServiceProtocol = AuthService(),
          wipeService: UserDataWipeServiceProtocol = UserDataWipeService()
     ) {
         self.userManager = userManager
+        self.syncManager = syncManager
         self.healthKitManager = healthKitManager
         self.preferencesService = preferancesService
         self.authService = authService
@@ -62,6 +67,7 @@ final class SettingsVM {
         self.input = .init(viewDidLoad: .init(),
                            itemTapped: .init(),
                            logoutTapped: . init(),
+                           logoutWithoutUploadConfirmed: .init(),
                            toggleHealthKit: .init()
                            
         )
@@ -71,7 +77,8 @@ final class SettingsVM {
                             isLoading: .init(false),
                             settingData: .init([]),
                             preferencesOnTapped: .init(),
-                            logoutCompleted: .init()
+                            logoutCompleted: .init(),
+                            unsyncedWorkoutsFound: .init()
         )
         
         transform()
@@ -100,6 +107,12 @@ final class SettingsVM {
         input.logoutTapped
             .sink { [weak self] in
                 self?.performLogout()
+            }
+            .store(in: &cancellables)
+        
+        input.logoutWithoutUploadConfirmed
+            .sink { [weak self] in
+                self?.performLogout(uploadingFirst: false)
             }
             .store(in: &cancellables)
         
@@ -169,30 +182,34 @@ final class SettingsVM {
     
     
     //MARK: - Helpers
-    private func performLogout() {
+    private func performLogout(uploadingFirst: Bool = true) {
+        guard !output.isLoading.value else { return }
         output.isLoading.send(true)
         
         Task{
-            defer{
-                output.isLoading.send(false)
-            }
-            
             do{
-                try await wipeService.wipeAllLocalData()
+                if uploadingFirst {
+                    let unsyncedCount = await syncManager.uploadPendingWorkouts()
+                    
+                    guard unsyncedCount == 0 else {
+                        output.isLoading.send(false)
+                        output.unsyncedWorkoutsFound.send(unsyncedCount)
+                        return
+                    }
+                }
                 
+                try await wipeService.wipeAllLocalData()
                 try await performAuthSignOut()
                 
-                await MainActor.run { [weak self] in
-                    self?.userManager.updateUser(nil)
-                    self?.output.logoutCompleted.send(())
-                }
+                // The screen goes away on completion, so loading has to end before it
+                output.isLoading.send(false)
+                userManager.updateUser(nil)
+                output.logoutCompleted.send(())
             }catch{
-                await MainActor.run { [weak self] in
-                    self?.output.errorMessage.send(error.localizedDescription)
-                }
+                output.isLoading.send(false)
+                output.errorMessage.send(error.localizedDescription)
             }
         }
-        
     }
     
     private func performAuthSignOut() async throws{

@@ -129,6 +129,10 @@ final class WorkoutSessionRepository: SessionServiceProtocol{
         
         workout.duration = duration
         
+        if let currentWorkoutID {
+            syncManager.markForUpload(workoutID: currentWorkoutID)
+        }
+        
         workoutRepo.save()
             .sink { completion  in
                 if case .failure(let error) = completion{

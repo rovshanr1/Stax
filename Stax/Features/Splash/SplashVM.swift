@@ -49,7 +49,7 @@ final class SplashVM{
     private func initialize() async {
         await dataSeeder.seedExercise()
         cleanAbandonedWorkouts()
-        await restoreFromCloudIfNeeded()
+        await syncWithCloud()
         output.syncCompleted.send(true)
     }
     
@@ -72,8 +72,19 @@ final class SplashVM{
     
     
     //MARK: - FirebaseSync
-    private func restoreFromCloudIfNeeded() async {
-        guard !userDefaults.bool(forKey: UserDefaultsKeys.isSeededFromFirebase) else { return }
+    private func syncWithCloud() async {
+        guard !userDefaults.bool(forKey: UserDefaultsKeys.isSeededFromFirebase) else {
+            // Nothing on screen depends on this, so launch does not wait for it
+            Task { [syncManager] in await syncManager.uploadPendingWorkouts() }
+            return
+        }
+        
+        // Restoring replaces local workouts, so changes the cloud does not have must go up first
+        guard await syncManager.uploadPendingWorkouts() == 0 else { return }
+        await restoreFromCloud()
+    }
+    
+    private func restoreFromCloud() async {
         guard let fetched = await fetchCloudWorkoutsWithTimeout() else { return }
  
         do {
@@ -93,42 +104,14 @@ final class SplashVM{
     }
     
     private func fetchCloudWorkoutsWithTimeout() async -> CloudFetchResult? {
-        let gate = ContinuationGate()
-        let service = firebaseSyncService
-        let timeout = cloudFetchTimeout
- 
-        return await withCheckedContinuation { (continuation: CheckedContinuation<CloudFetchResult?, Never>) in
-            let timeoutTask = Task {
-                try? await Task.sleep(for: .seconds(timeout))
-                guard !Task.isCancelled, gate.tryClose() else { return }
-                print("SplashVM: cloud fetch timed out")
-                continuation.resume(returning: nil)
+        do {
+            return try await withTimeout(seconds: cloudFetchTimeout) { [firebaseSyncService] in
+                try await firebaseSyncService.fetchInitialWorkoutsFromCloud()
             }
- 
-            Task {
-                do {
-                    let result = try await service.fetchInitialWorkoutsFromCloud()
-                    guard gate.tryClose() else { return }
-                    timeoutTask.cancel()
-                    continuation.resume(returning: result)
-                } catch {
-                    guard gate.tryClose() else { return }
-                    timeoutTask.cancel()
-                    print("SplashVM: cloud fetch failed: \(error.localizedDescription)")
-                    continuation.resume(returning: nil)
-                }
-            }
+        } catch {
+            print("SplashVM: cloud fetch failed: \(error.localizedDescription)")
+            return nil
         }
     }
     
-}
-
-private final class ContinuationGate {
-    private var isOpen = true
- 
-    func tryClose() -> Bool {
-        guard isOpen else { return false }
-        isOpen = false
-        return true
-    }
 }

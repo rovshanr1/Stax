@@ -24,7 +24,7 @@ struct DefaultSettingsCoordinatorFactory: SettingsCoordinatorFactory {
     }
     
     func makeSettingViewController() -> SettingsVC {
-        let viewModel = SettingsVM(userManager: dependency.userManager)
+        let viewModel = SettingsVM(userManager: dependency.userManager, syncManager: dependency.sharedSyncManager)
         let viewController = SettingsVC(vm: viewModel)
         return viewController
     }

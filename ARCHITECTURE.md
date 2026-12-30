@@ -153,6 +153,7 @@ Workout documents are produced directly by `Codable`. Renaming or removing a fie
 | `isFirstLaunchCompleted` | On first launch any leftover Firebase session is signed out |
 | `isSeededFromFirebase` | Cloud restore finished; skip it on later launches |
 | `healthKitEnabled` | Apple Health sync preference |
+| `workoutsPendingUpload` | IDs of finished workouts whose current version is not in the cloud yet |
 | `isAccountDeletionPending` | Set while an account is being deleted |
 
 ## Main flows
@@ -164,7 +165,8 @@ Workout documents are produced directly by `Codable`. Renaming or removing a fie
 3. `SplashVM` runs in this order:
    1. Seed the exercise catalogue. This must come first, because restored workouts link to it.
    2. Delete abandoned workouts (no name and zero duration), left behind if the app was closed mid-session.
-   3. If `isSeededFromFirebase` is false, fetch cloud workouts with an 8-second timeout and restore them.
+   3. Upload waiting workouts (see [Uploads](#uploads)). If `isSeededFromFirebase` is true, this runs in the background and launch continues.
+   4. If it is false, fetch cloud workouts with an 8-second timeout and restore them. This is skipped while uploads are still waiting, because restoring would overwrite newer local changes.
 4. The main tabs appear when both the animation and this work are finished.
 
 A failed or timed-out restore does not block launch; it is retried next time. `SyncManager.restoreWorkouts` saves once and rolls back on error. The flag is set only if every document decoded and every exercise definition was found.
@@ -180,6 +182,10 @@ A failed or timed-out restore does not block launch; it is retried next time. `S
 7. **Save** runs in sequence: Core Data, Firestore, then Apple Health if enabled. Cloud and Health failures show a warning but keep the local workout.
 
 Both timers calculate from dates rather than counting ticks, so they stay correct after the app is suspended.
+
+### Uploads
+
+`SyncManager` handles every workout upload. **Finish** marks the workout as waiting, and the mark is removed only when Firestore confirms the upload. Waiting workouts are tried again on launch and before logout. Each upload times out after 8 seconds, because Firestore gives no answer while offline.
 
 ### Editing a workout
 
@@ -197,7 +203,7 @@ Editing reopens the session screen with an existing workout ID, and the timer co
 ### Account
 
 - **Profile photo:** the app sends a Firebase ID token to an external backend (URL in `ImageKitService`), which returns an ImageKit upload token. The resulting URL is saved in Firestore. That backend is not in this repository.
-- **Logout:** wipe local data, sign out, then `MainCoordinator` builds a new container and shows authentication.
+- **Logout:** upload waiting workouts. If some still cannot be uploaded, ask the user before continuing. Then wipe local data, sign out, then `MainCoordinator` builds a new container and shows authentication.
 - **Delete account:** needs the password and a 10-second wait. Reauthenticate, delete Firestore data, delete the Auth user, wipe local data, then follow the logout path.
 
 ## Known issues
@@ -207,14 +213,14 @@ Found by reading the code on 2026-12-29 unless marked otherwise. Confirm each on
 **Data loss or wrong data**
 
 - If the app is terminated during an edit, the changes made so far stay, because the original is held only in memory.
-- A failed upload is never retried. A workout that exists only locally is lost on logout, because logout wipes local data.
-- Leaving the app on the summary screen keeps the workout locally as "Unknown Workout" without uploading it.
+- Uploads that failed before retrying was added are not marked as waiting, so logout does not warn about them. Saving such a workout again uploads it.
+- Leaving the app on the summary screen keeps the workout as "Unknown Workout". It is uploaded on a later launch.
 - Apple Health receives `Workout.date` (the start) as the end time, so sessions are recorded one duration too early. Saving an edited workout adds a second Health entry.
 
 **Behaviour**
 
 - Turning Apple Health on in Settings never stores the preference, so the switch goes back to off. The switch on the summary screen works.
-- Saving offline may leave the summary screen waiting, because `syncWorkoutToCloud` awaits the server's acknowledgement. Expected from how Firestore works; not tested.
+- Saving offline keeps the summary screen open for up to 8 seconds, until the upload times out.
 - Changing the email updates Firestore immediately, before the user confirms through the verification link.
 - Editing an existing workout shows "-" for previous values, except for exercises added or replaced during the edit.
 
