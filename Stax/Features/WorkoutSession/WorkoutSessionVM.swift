@@ -56,6 +56,7 @@ final class WorkoutSessionViewModel{
     public private(set) var currentStats: (volume: Double, sets: Int) = (0, 0)
     
     private let workoutId: String?
+    private let routine: RoutineDomainModel?
     private var activeRestExerciseID: String?
     private var activeRestSetID: String?
     
@@ -65,13 +66,15 @@ final class WorkoutSessionViewModel{
     init( sessionService: SessionServiceProtocol,
           timerService: WorkoutTimerServiceProtocol = WorkoutTimerService(),
           restTimerService: RestTimerServiceProtocol = RestTimerService(),
-          workoutId: String? = nil
+          workoutId: String? = nil,
+          routine: RoutineDomainModel? = nil
     ){
         self.sessionService = sessionService
         
         self.timerService = timerService
         self.restTimerService = restTimerService
         self.workoutId = workoutId
+        self.routine = routine
         
         self.input = .init(viewDidLoad: .init(),
                            viewDidAppear: .init(),
@@ -146,8 +149,10 @@ final class WorkoutSessionViewModel{
         input.viewDidLoad
             .sink { [weak self] in
                 guard let self else { return }
-                let sessionData = self.sessionService.setupSession(workoutID: self.workoutId)
+                let sessionData = self.routine.map { self.sessionService.setupSession(from: $0) }
+                    ?? self.sessionService.setupSession(workoutID: self.workoutId)
                 self.timerService.setInitialTime(sessionData.initialDuration)
+                self.loadRestDurations()
             }
             .store(in: &cancellables)
         
@@ -249,11 +254,19 @@ final class WorkoutSessionViewModel{
                 }
                 
                 self.output.restDurations.send(durations)
+                self.sessionService.updateRestTime(workoutExerciseID: exerciseID, duration: max(duration, 0))
             }
             .store(in: &cancellables)
     }
     
     //MARK: - Helpers
+    
+    private func loadRestDurations() {
+        let durations = output.exercises.value.compactMap { exercise in
+            exercise.workoutSets.first?.restTime.map { (exercise.id, $0) }
+        }
+        output.restDurations.send(Dictionary(durations, uniquingKeysWith: { first, _ in first }).filter { $0.value > 0 })
+    }
     
     private func finishSession(){
         guard output.sessionStats.value.sets > 0 else {

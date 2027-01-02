@@ -15,6 +15,8 @@ protocol SessionServiceProtocol{
     var sessionStatsPublisher: AnyPublisher<(volume: Double, sets: Int), Never> { get }
     
     func setupSession(workoutID: String?) -> (id: String, initialDuration: Double)
+    /// Starts a new workout with the exercises, set counts and rest times of the routine
+    func setupSession(from routine: RoutineDomainModel) -> (id: String, initialDuration: Double)
     func cancelWorkoutSession()
     func finishWorkout(duration: Double)
     
@@ -22,6 +24,7 @@ protocol SessionServiceProtocol{
     func deleteExercise(workoutExerciseID: String)
     func replaceExercise(workoutExerciseID: String, with newExerciseID: String)
     func updateExerciseNote(workoutExerciseID: String, note: String)
+    func updateRestTime(workoutExerciseID: String, duration: Double)
     
     func addNewSet(to workoutExerciseID: String)
     func updateSet(setID: String, weight: Double, reps: Int, isDone: Bool)
@@ -51,6 +54,7 @@ final class WorkoutSessionRepository: SessionServiceProtocol{
     private let workoutSets: DataRepository<WorkoutSet>
     private let workoutRepo: DataRepository<Workout>
     private let syncManager: SyncManagerInterface
+    private let userDefaults: UserDefaults
     
     //State
     private var currentWorkout: Workout?
@@ -66,12 +70,14 @@ final class WorkoutSessionRepository: SessionServiceProtocol{
          exerciseRepo: DataRepository<WorkoutExercise>,
          workoutSets: DataRepository<WorkoutSet>,
          workoutRepo: DataRepository<Workout>,
-         syncManager: SyncManagerInterface) {
+         syncManager: SyncManagerInterface,
+         userDefaults: UserDefaults = .standard) {
         self.baseExerciseRepo = baseExerciseRepo
         self.exerciseRepo = exerciseRepo
         self.workoutSets = workoutSets
         self.workoutRepo = workoutRepo
         self.syncManager = syncManager
+        self.userDefaults = userDefaults
     }
     
     //MARK: - Session
@@ -82,7 +88,13 @@ final class WorkoutSessionRepository: SessionServiceProtocol{
         
         if let id = workoutID, let existingWorkout = workoutRepo.fetch(by: id) {
             self.currentWorkout = existingWorkout
-            self.originalWorkout = existingWorkout.toDomain()
+            setOriginalWorkout(existingWorkout.toDomain())
+            syncManager.holdUpload(of: id)
+            
+            for case let workoutExercise as WorkoutExercise in existingWorkout.workoutExercises ?? [] {
+                guard let baseExercise = workoutExercise.exercise else { continue }
+                loadPreviousSetsIfNeeded(for: baseExercise, in: existingWorkout)
+            }
             
             let saveDuration = existingWorkout.duration
             self.notifyUI()
@@ -90,16 +102,33 @@ final class WorkoutSessionRepository: SessionServiceProtocol{
             return (id, saveDuration)
         }
         
-        self.originalWorkout = nil
+        setOriginalWorkout(nil)
         
         let newWorkout = workoutRepo.create()
         newWorkout.id = UUID()
         newWorkout.date = Date()
         
         self.currentWorkout = newWorkout
+        syncManager.holdUpload(of: newWorkout.id?.uuidString)
         
         self.notifyUI()
         return (newWorkout.id?.uuidString ?? "" , 0)
+    }
+    
+    func setupSession(from routine: RoutineDomainModel) -> (id: String, initialDuration: Double) {
+        let session = setupSession(workoutID: nil)
+        guard let currentWorkout else { return session }
+        
+        for routineExercise in routine.exercises {
+            guard let baseExercise = routineExercise.exercise.flatMap({ baseExerciseRepo.fetch(by: $0.id) }) else { continue }
+            append(baseExercise, to: currentWorkout,
+                   setCount: max(routineExercise.setCount, 1),
+                   restTime: routineExercise.restTime)
+        }
+        
+        self.notifyUI()
+        persist("setupSession(from:)")
+        return session
     }
     
     func cancelWorkoutSession() {
@@ -130,8 +159,10 @@ final class WorkoutSessionRepository: SessionServiceProtocol{
         workout.duration = duration
         
         if let currentWorkoutID {
-            syncManager.markForUpload(workoutID: currentWorkoutID)
+            syncManager.markForUpload(.workout(currentWorkoutID))
         }
+        // From here on closing the app keeps the changes. Discard still uses the copy in memory
+        userDefaults.removeObject(forKey: UserDefaultsKeys.workoutBeforeEditing)
         
         workoutRepo.save()
             .sink { completion  in
@@ -141,6 +172,13 @@ final class WorkoutSessionRepository: SessionServiceProtocol{
             } receiveValue: { _ in }
             .store(in: &cancellables)
         
+    }
+    
+    /// Also stored on disk, so that SplashVM can undo an edit if the app is closed in the middle of it
+    private func setOriginalWorkout(_ workout: WorkoutDomainModel?) {
+        originalWorkout = workout
+        userDefaults.set(workout.flatMap { try? JSONEncoder().encode($0) },
+                         forKey: UserDefaultsKeys.workoutBeforeEditing)
     }
     
     /// Session changes are saved as they are made, so leaving an edit has to write the original back
@@ -154,7 +192,8 @@ final class WorkoutSessionRepository: SessionServiceProtocol{
     
     private func resetState(){
         currentWorkout = nil
-        originalWorkout = nil
+        setOriginalWorkout(nil)
+        syncManager.holdUpload(of: nil)
         cachedPreviousSets.removeAll()
         exercisesSubject.send([])
         sessionStatsSubject.send((volume: 0, sets: 0))
@@ -169,24 +208,31 @@ final class WorkoutSessionRepository: SessionServiceProtocol{
             return
         }
         
-        let currentCount = currentWorkout.workoutExercises?.count ?? 0
+        append(baseExercise, to: currentWorkout, setCount: 1, restTime: 0)
+        persist("addExercise")
+    }
+    
+    private func append(_ baseExercise: Exercise, to workout: Workout, setCount: Int16, restTime: Double) {
+        let currentCount = workout.workoutExercises?.count ?? 0
         
         let newWorkoutExercise = exerciseRepo.create()
         newWorkoutExercise.id = UUID()
         newWorkoutExercise.exercise = baseExercise
-        newWorkoutExercise.workout = currentWorkout
+        newWorkoutExercise.workout = workout
         newWorkoutExercise.orderIndex = Int16(currentCount)
         
-        let initialSet = workoutSets.create()
-        initialSet.id = UUID()
-        initialSet.orderIndex = 0
-        initialSet.isCompleted = false
-        initialSet.weight = 0
-        initialSet.reps = 0
-        initialSet.workoutExercise = newWorkoutExercise
+        for index in 0..<setCount {
+            let newSet = workoutSets.create()
+            newSet.id = UUID()
+            newSet.orderIndex = index
+            newSet.isCompleted = false
+            newSet.weight = 0
+            newSet.reps = 0
+            newSet.restTime = restTime
+            newSet.workoutExercise = newWorkoutExercise
+        }
         
-        loadPreviousSetsIfNeeded(for: baseExercise, in: currentWorkout)
-        persist("addExercise")
+        loadPreviousSetsIfNeeded(for: baseExercise, in: workout)
     }
     
     func deleteExercise(workoutExerciseID: String) {
@@ -221,19 +267,30 @@ final class WorkoutSessionRepository: SessionServiceProtocol{
         persist("updateExerciseNote")
     }
     
+    /// Rest time belongs to the exercise, but the model stores it on each of its sets
+    func updateRestTime(workoutExerciseID: String, duration: Double) {
+        guard let exercise = exerciseRepo.fetch(by: workoutExerciseID) else { return }
+        
+        for case let set as WorkoutSet in exercise.workoutSets ?? [] {
+            set.restTime = duration
+        }
+        persist("updateRestTime")
+    }
+    
     //MARK: - Sets
     func addNewSet(to workoutExerciseID: String) {
         guard let currentExercise = exerciseRepo.fetch(by: workoutExerciseID) else { return }
         
-        let currentSetsCount = currentExercise.workoutSets?.count ?? 0
+        let currentSets = currentExercise.workoutSets as? Set<WorkoutSet> ?? []
         
         let newSet = workoutSets.create()
         newSet.id = UUID()
         newSet.isCompleted = false
         newSet.weight = 0
         newSet.reps = 0
+        newSet.restTime = currentSets.first?.restTime ?? 0
         newSet.workoutExercise = currentExercise
-        newSet.orderIndex = Int16(currentSetsCount)
+        newSet.orderIndex = Int16(currentSets.count)
         
         persist("addNewSet")
     }

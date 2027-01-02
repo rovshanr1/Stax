@@ -15,7 +15,6 @@ protocol UserServiceProtocol {
     
     //async throws method definitions I made for concurrency testing
     func updateUserProfile(name: String, bio: String, imageURL: String?) async throws
-    func updateEmail(email: String) async throws
     func updateUserName(name: String) async throws
 }
 
@@ -70,7 +69,12 @@ final class UserService: UserServiceProtocol{
             
             let id = data["id"] as? String ?? currentUID
             let name = data["name"] as? String ?? "Unknown User"
-            let email = data["email"] as? String ?? "Unknown Email"
+            let storedEmail = data["email"] as? String
+            // Auth has the new address as soon as the user confirms it, so the stored copy follows it
+            let email = Auth.auth().currentUser?.email ?? storedEmail ?? "Unknown Email"
+            if email != storedEmail {
+                userDocument.updateData(["email": email])
+            }
             let image = data["profileImage"] as? String ?? ""
             let bio = data["bio"] as? String ?? ""
             
@@ -99,18 +103,6 @@ final class UserService: UserServiceProtocol{
     }
     
     
-    
-    func updateEmail(email: String) async throws {
-        guard let currentUID = auth.currentUser?.uid else {
-            throw NSError(domain: "AuthError", code: 401, userInfo: [NSLocalizedDescriptionKey: "User not logged in"])
-            
-        }
-        
-        let userRef = firestore.collection("users").document(currentUID)
-        
-        try await userRef.updateData(["email": email])
-        
-    }
     
     func updateUserName(name: String) async throws {
         guard let currentUID = auth.currentUser?.uid else {

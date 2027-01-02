@@ -51,7 +51,9 @@ final class UserDataWipeService: UserDataWipeServiceProtocol {
         let keysToWipe = [
             UserDefaultsKeys.healthKitEnabled,
             UserDefaultsKeys.isSeededFromFirebase,
-            UserDefaultsKeys.workoutsPendingUpload
+            UserDefaultsKeys.workoutsPendingUpload,
+            UserDefaultsKeys.routinesPendingUpload,
+            UserDefaultsKeys.workoutBeforeEditing
         ]
         
         for key in keysToWipe {

@@ -33,7 +33,7 @@ Two git-ignored files must exist locally:
 | File | Purpose |
 | --- | --- |
 | `Stax/GoogleService-Info.plist` | Firebase configuration |
-| `Stax/Support/Key.xcconfig` | Defines `IMAGEKIT_PUBLIC_KEY` and `IMAGEKIT_PUBLIC_URL`, read through `Info.plist` by `Secrets.swift` |
+| `Stax/Support/Key.xcconfig` | Defines `IMAGEKIT_PUBLIC_KEY` and `IMAGEKIT_PUBLIC_URL`, read through `Info.plist` by `Secrets.swift`. In xcconfig files `//` starts a comment, so write the URL as `https:/$()/host/path` |
 
 Command-line build:
 
@@ -113,6 +113,8 @@ Core Data entities, in `Core/Data/CoreData/Stax.xcdatamodeld`:
 ```
 Workout 1 ──< WorkoutExercise 1 ──< WorkoutSet
                     >── 1 Exercise
+
+Routine 1 ──< RoutineExercise >── 1 Exercise
 ```
 
 | Entity | Meaning |
@@ -121,7 +123,10 @@ Workout 1 ──< WorkoutExercise 1 ──< WorkoutSet
 | `Workout` | One session: name, date, duration, volume, sets, calories, description |
 | `WorkoutExercise` | An exercise within a workout, with a note and `orderIndex` |
 | `WorkoutSet` | Weight, reps, completion state and `orderIndex` |
+| `Routine` | A plan to start workouts from: name and creation date. |
+| `RoutineExercise` | An exercise within a routine: set count, rest time and `orderIndex` |
 
+- The current model version is `Stax 3`. Version 2, never released, called routines templates; renaming identifiers carry its data over. Never change a released version: add a new one, so existing installs migrate automatically. A build with an older model cannot open a migrated store and crashes at launch.
 - Deleting a workout cascades to its exercises and sets. Catalogue entries are kept.
 - To-many relationships are unordered. Always sort by `orderIndex`.
 - `toDomain()` converts an entity to its domain struct (`WorkoutDomainModel` and so on). `WorkoutSessionMapper` does this for the active session and also adds previous values and totals.
@@ -135,6 +140,7 @@ The catalogue is 20 exercises in `Common/Resources/exercises_seed.json`. **Their
 - `DataRepository<T>`: generic Core Data access. `create()` and `deleteNow()` do not save. `delete(by:)` does. `saveNow()` is synchronous and throws.
 - `WorkoutRepository`: workout history. A fetched results controller with `duration > 0` feeds `workoutPublisher`, so Home and Profile refresh automatically.
 - `WorkoutSessionRepository` (`SessionServiceProtocol`): the active session. It is one shared instance reused for every session.
+- `RoutineRepository`: routines, newest first through `routinePublisher`. `saveRoutine` creates or replaces by ID.
 - `ExerciseRepository`: catalogue listing and name search.
 
 ### Firestore
@@ -142,6 +148,7 @@ The catalogue is 20 exercises in `Common/Resources/exercises_seed.json`. **Their
 ```
 users/{uid}                        id, name, email, profileImage, bio
 users/{uid}/workouts/{workoutId}   encoded WorkoutDomainModel, exercises and sets nested
+users/{uid}/routines/{routineId}   encoded RoutineDomainModel, exercises nested
 ```
 
 Workout documents are produced directly by `Codable`. Renaming or removing a field in a domain model, or adding a non-optional one, can break decoding of existing cloud data.
@@ -154,6 +161,8 @@ Workout documents are produced directly by `Codable`. Renaming or removing a fie
 | `isSeededFromFirebase` | Cloud restore finished; skip it on later launches |
 | `healthKitEnabled` | Apple Health sync preference |
 | `workoutsPendingUpload` | IDs of finished workouts whose current version is not in the cloud yet |
+| `routinesPendingUpload` | The same for routines |
+| `workoutBeforeEditing` | Original of the workout being edited, as JSON |
 | `isAccountDeletionPending` | Set while an account is being deleted |
 
 ## Main flows
@@ -164,46 +173,55 @@ Workout documents are produced directly by `Codable`. Renaming or removing a fie
 2. A signed-in user goes to the splash screen; anyone else goes to authentication, then to the splash screen.
 3. `SplashVM` runs in this order:
    1. Seed the exercise catalogue. This must come first, because restored workouts link to it.
-   2. Delete abandoned workouts (no name and zero duration), left behind if the app was closed mid-session.
-   3. Upload waiting workouts (see [Uploads](#uploads)). If `isSeededFromFirebase` is true, this runs in the background and launch continues.
-   4. If it is false, fetch cloud workouts with an 8-second timeout and restore them. This is skipped while uploads are still waiting, because restoring would overwrite newer local changes.
+   2. Undo an edit that was interrupted by closing the app.
+   3. Delete abandoned workouts (no name and zero duration), left behind if the app was closed mid-session.
+   4. Upload waiting workouts and routines (see [Uploads](#uploads)). If `isSeededFromFirebase` is true, this runs in the background and launch continues.
+   5. If it is false, fetch cloud workouts and routines with an 8-second timeout and restore them. This is skipped while uploads are still waiting, because restoring would overwrite newer local changes.
 4. The main tabs appear when both the animation and this work are finished.
 
 A failed or timed-out restore does not block launch; it is retried next time. `SyncManager.restoreWorkouts` saves once and rolls back on error. The flag is set only if every document decoded and every exercise definition was found.
 
 ### Logging a workout
 
-1. Starting a session creates a `Workout` with zero duration. Every later change is written to Core Data immediately.
+1. Starting a session creates a `Workout` with zero duration. From a routine it also gets the exercises, empty sets and rest times; exercises missing from the catalogue are skipped. Changes made during the workout never reach the routine. Every later change is written to Core Data immediately.
 2. For an added or replaced exercise, the latest earlier workout containing it supplies the "previous" values.
 3. Completing a set goes through `WorkoutSetCompletionResolver`. Empty weight or reps are filled from the previous values. If a required value is still missing, the row shakes and the set stays incomplete. Only weighted exercises require weight.
 4. Volume is weight × reps over completed sets only.
-5. If the exercise has a rest duration, completing a set starts the rest timer, except for the exercise's last set. Undoing that set stops it. Rest durations are held in memory for the session only.
+5. If the exercise has a rest duration, completing a set starts the rest timer, except for the exercise's last set. Undoing that set stops it. Rest durations are stored in `WorkoutSet.restTime`, with the same value on every set of the exercise.
 6. **Finish** needs at least one completed set, when editing too. Otherwise an alert is shown and the session continues. It then stores the duration and opens the summary. Calories are estimated at a flat 6 kcal per minute.
-7. **Save** runs in sequence: Core Data, Firestore, then Apple Health if enabled. Cloud and Health failures show a warning but keep the local workout.
+7. **Save** writes to Core Data, starts the upload in the background, then writes to Apple Health if enabled, and closes the screen. A Health failure shows a warning but keeps the workout. Health entries carry the workout ID, so saving an edited workout replaces its entry.
 
 Both timers calculate from dates rather than counting ticks, so they stay correct after the app is suspended.
 
 ### Uploads
 
-`SyncManager` handles every workout upload. **Finish** marks the workout as waiting, and the mark is removed only when Firestore confirms the upload. Waiting workouts are tried again on launch and before logout. Each upload times out after 8 seconds, because Firestore gives no answer while offline.
+`SyncManager` uploads workouts and routines, told apart by `UploadItem`. Whoever changes an item marks it as waiting (for a workout, **Finish** does), and the mark is removed only when Firestore confirms the version that is on the device.
+
+- Uploads run in the background after **Save**, on launch, when the app returns to the foreground, from **Retry** on Home, and before logout. Calls during a running upload join it.
+- Each upload times out after 8 seconds, because Firestore gives no answer while offline. It still sends the write once the connection is back, and that late answer removes the mark too.
+- `holdUpload(of:)` keeps the workout of the open session out of uploads until it is saved or cancelled. Without it, a discarded workout could stay in the cloud.
+- Home shows `uploadStatusPublisher` below the navigation bar: a moving line while uploading, a message with **Retry** if something is still waiting. Logout asks before deleting it.
 
 ### Editing a workout
 
-Editing reopens the session screen with an existing workout ID, and the timer continues from the saved duration. Changes apply directly to the stored workout as they are made.
+Editing reopens the session screen with an existing workout ID, and the timer continues from the saved duration. Previous values come from the last workout before the edited one. Changes apply directly to the stored workout as they are made.
 
-`WorkoutSessionRepository` keeps the original in memory while editing. **Cancel** on the session screen and **Discard** on the summary screen both call `cancelWorkoutSession()`: a new workout is deleted, an edited one is written back to its original state.
+`WorkoutSessionRepository` keeps the original in memory while editing, and on disk until **Finish**, so an edit interrupted by closing the app is undone on the next launch. **Cancel** on the session screen and **Discard** on the summary screen both call `cancelWorkoutSession()`: a new workout is deleted, an edited one is written back to its original state.
 
 ### History, detail and profile
 
 - **Home** lists all finished workouts, with edit, share (plain text) and delete. Delete removes the local and the cloud copy.
 - **Detail** shows the summary, the muscle split (share of completed sets per muscle) and the sets.
 - **Profile** shows user info, all-time totals, the five latest workouts, and a chart of volume, duration or sets over a week, a month or three months.
-- **Workout** tab has a working start button. The list below it is placeholder content, and `WorkoutViewModel` is empty.
+- **Workout** tab starts an empty workout and lists the routines. Tapping one opens a preview (`RoutineDetail`) with **Start Workout**, edit and delete, which removes the local and the cloud copy. **+** creates a routine.
+- **Routine editor** (`RoutineEditor`) creates and edits: name, exercises, their order, set counts and rest times. It works on a draft, so nothing is stored before **Save**, which also marks the routine for upload. **Save as Routine** in the workout menu on Home and Profile opens it prefilled with the completed sets of that workout.
 
 ### Account
 
 - **Profile photo:** the app sends a Firebase ID token to an external backend (URL in `ImageKitService`), which returns an ImageKit upload token. The resulting URL is saved in Firestore. That backend is not in this repository.
-- **Logout:** upload waiting workouts. If some still cannot be uploaded, ask the user before continuing. Then wipe local data, sign out, then `MainCoordinator` builds a new container and shows authentication.
+- **Forgot password:** the login screen sends a Firebase reset link to the typed address.
+- **Change email:** Firebase sends a link to the new address and changes it only after the user opens it. `UserService.getUser` treats the Auth address as the correct one and updates the Firestore copy when they differ.
+- **Logout:** upload waiting workouts and routines. If some still cannot be uploaded, ask the user before continuing. Then wipe local data, sign out, then `MainCoordinator` builds a new container and shows authentication.
 - **Delete account:** needs the password and a 10-second wait. Reauthenticate, delete Firestore data, delete the Auth user, wipe local data, then follow the logout path.
 
 ## Known issues
@@ -212,25 +230,15 @@ Found by reading the code on 2026-12-29 unless marked otherwise. Confirm each on
 
 **Data loss or wrong data**
 
-- If the app is terminated during an edit, the changes made so far stay, because the original is held only in memory.
 - Uploads that failed before retrying was added are not marked as waiting, so logout does not warn about them. Saving such a workout again uploads it.
 - Leaving the app on the summary screen keeps the workout as "Unknown Workout". It is uploaded on a later launch.
-- Apple Health receives `Workout.date` (the start) as the end time, so sessions are recorded one duration too early. Saving an edited workout adds a second Health entry.
-
-**Behaviour**
-
-- Turning Apple Health on in Settings never stores the preference, so the switch goes back to off. The switch on the summary screen works.
-- Saving offline keeps the summary screen open for up to 8 seconds, until the upload times out.
-- Changing the email updates Firestore immediately, before the user confirms through the verification link.
-- Editing an existing workout shows "-" for previous values, except for exercises added or replaced during the edit.
+- Apple Health entries written before the workout ID was added to them have the wrong time and are not replaced when that workout is edited.
 
 **Configuration and cleanup**
 
 - `ChangeEmailVM` builds `NSPredicate(format: "SELF MATCHES %@")` without its argument and ignores the result. It is unused code that reads a missing argument; it did not crash in tests, but should be removed.
-- `Info.plist` uses `($IMAGEKIT_PUBLIC_KEY)` instead of `$(IMAGEKIT_PUBLIC_KEY)`, and the same for the URL. Confirmed in a build: the values arrive wrapped in parentheses. The URL is also cut to 8 characters, consistent with `//` starting a comment in xcconfig files. The effect on uploads is untested.
 - `DataSeeder` accepts a `seedURL` but ignores it and always loads the bundled file.
 - `isAccountDeletionPending` is written but never read, and is not cleared if deletion fails.
 - After logout, `SceneDelegate` still saves the old persistence controller when entering the background.
-- The Health permission text says the app reads age, height and weight. It requests no read access.
 - `README.md` is outdated: it lists Xcode 14 and iOS 15, an old folder tree, and `IMAGEKIT_URL_ENDPOINT` instead of `IMAGEKIT_PUBLIC_URL`.
 - Some paths contain typos or trailing spaces (`UserSevice.swift`, `ChnageUserName/`, `DeleteAccount /`, `SetTableLayout .swift`). Quote paths in shell commands.

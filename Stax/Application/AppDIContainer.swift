@@ -19,6 +19,7 @@ protocol AppDependencies{
     var sharedExerciseDefRepo: ExerciseRepositoryProtocol { get }
     var sharedSessionService: SessionServiceProtocol { get }
     var sharedSyncManager: SyncManager {get}
+    var sharedRoutineRepo: RoutineRepositoryProtocol { get }
     var shareService: WorkoutShareServiceProtocol { get }
 }
 
@@ -67,6 +68,12 @@ final class AppDIContainer: AppDependencies{
         return FirebaseSyncService()
     }()
     
+    lazy var sharedRoutineRepo: RoutineRepositoryProtocol = {
+        return RoutineRepository(routineRepo: DataRepository<Routine>(context: context),
+                                         routineExerciseRepo: DataRepository<RoutineExercise>(context: context),
+                                         exerciseDefRepo: DataRepository<Exercise>(context: context))
+    }()
+    
     lazy var sharedSyncManager: SyncManager = {
         let workoutRepo = DataRepository<Workout>(context: context)
         let exerciseRepo = DataRepository<WorkoutExercise>(context: context)
@@ -77,6 +84,7 @@ final class AppDIContainer: AppDependencies{
                            exerciseRepo: exerciseRepo,
                            setRepo: setRepo,
                            exercise: exerciseDefRepo,
+                           routineRepo: sharedRoutineRepo,
                            firebaseSyncService: sharedFirebaseService
         )
     }()

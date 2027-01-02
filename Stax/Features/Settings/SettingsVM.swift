@@ -189,7 +189,7 @@ final class SettingsVM {
         Task{
             do{
                 if uploadingFirst {
-                    let unsyncedCount = await syncManager.uploadPendingWorkouts()
+                    let unsyncedCount = await syncManager.uploadPending()
                     
                     guard unsyncedCount == 0 else {
                         output.isLoading.send(false)
@@ -235,6 +235,7 @@ final class SettingsVM {
             guard let self else { return }
             
             let granted = await self.healthKitManager.requestAuthorization()
+            self.preferencesService.isHealthKitSyncEnabled = granted
             
             if !granted{
                 self.output.errorMessage.send("HealthKit access denied")

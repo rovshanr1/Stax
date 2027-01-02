@@ -16,8 +16,10 @@ enum UserDefaultsKeys{
     static let isSeededFromFirebase = "isSeededFromFirebase"
     static let healthKitEnabled = "com.stax.healthkit.enabled"
     static let workoutsPendingUpload = "workoutsPendingUpload"
+    static let routinesPendingUpload = "routinesPendingUpload"
+    static let workoutBeforeEditing = "workoutBeforeEditing"
     
     static var userStateKeysToWipe: [String] {
-        return [isSeededFromFirebase, healthKitEnabled, workoutsPendingUpload]
+        return [isSeededFromFirebase, healthKitEnabled, workoutsPendingUpload, routinesPendingUpload, workoutBeforeEditing]
     }
 }

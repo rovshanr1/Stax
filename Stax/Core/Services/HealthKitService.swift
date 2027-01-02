@@ -11,7 +11,8 @@ import HealthKit
 protocol HealthKitServiceInterface {
     var isAvailable: Bool { get }
     func requestAuthorization() async -> Bool
-    func saveWorkout(duration: TimeInterval, volume: Double, sets: Int, calories: Double, date: Date) async throws
+    /// Saving the same workout again replaces its earlier entry
+    func saveWorkout(id: String, startDate: Date, duration: TimeInterval, volume: Double, sets: Int, calories: Double) async throws
 }
 
 enum HealthKitServiceError: LocalizedError {
@@ -60,9 +61,10 @@ final class HealthKitService: HealthKitServiceInterface{
         return status == .sharingAuthorized
     }
     
-    func saveWorkout(duration: TimeInterval, volume: Double, sets: Int, calories: Double, date: Date) async throws {
-        let endDate = date
-        let startDate = endDate.addingTimeInterval(-duration)
+    func saveWorkout(id: String, startDate: Date, duration: TimeInterval, volume: Double, sets: Int, calories: Double) async throws {
+        let endDate = startDate.addingTimeInterval(duration)
+        
+        try await deleteEntries(workoutID: id)
         
         let configuration = HKWorkoutConfiguration()
         configuration.activityType = .traditionalStrengthTraining
@@ -80,10 +82,12 @@ final class HealthKitService: HealthKitServiceInterface{
             type: activeEnergyBurnedType,
             quantity: HKQuantity(unit: .kilocalorie(), doubleValue: calories),
             start: startDate,
-            end: endDate
+            end: endDate,
+            metadata: [HKMetadataKeyExternalUUID: id]
         )
         
         let metadata: [String: Any] = [
+            HKMetadataKeyExternalUUID: id,
             HKMetadataKeyIndoorWorkout: true,
             "Total Volume (kg)": volume,
             "Total Set": sets
@@ -93,6 +97,24 @@ final class HealthKitService: HealthKitServiceInterface{
         try await addSamples(builder: builder, samples: [energySample])
         try await endCollection(builder: builder, endDate: endDate)
         try await finishWorkout(builder: builder)
+    }
+    
+    /// HealthKit lets an app delete only the entries it wrote itself
+    private func deleteEntries(workoutID: String) async throws {
+        let predicate = HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeyExternalUUID, allowedValues: [workoutID])
+        
+        for type in [HKObjectType.workoutType(), HKQuantityType(.activeEnergyBurned)] {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                healthStore.deleteObjects(of: type, predicate: predicate) { success, _, error in
+                    // A workout saved for the first time has nothing to delete
+                    if success || (error as? HKError)?.code == .errorNoData {
+                        continuation.resume()
+                    } else {
+                        continuation.resume(throwing: error ?? HealthKitServiceError.operationFailed("deleteObjects"))
+                    }
+                }
+            }
+        }
     }
     
     //MARK: - Continuation-wrapped builder

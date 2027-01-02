@@ -12,7 +12,9 @@ import FirebaseAuth
 protocol FirebaseSyncServiceInterface{
     func syncWorkoutToCloud(workout: WorkoutDomainModel) async throws
     func deleteWorkoutFromCloud(workoutId: String) async throws
-    func fetchInitialWorkoutsFromCloud() async throws -> CloudFetchResult
+    func syncRoutineToCloud(routine: RoutineDomainModel) async throws
+    func deleteRoutineFromCloud(routineId: String) async throws
+    func fetchInitialDataFromCloud() async throws -> CloudFetchResult
     func deleteDataBaseFromFirebase() async throws
 }
 
@@ -27,6 +29,7 @@ enum FirebaseSyncError: LocalizedError {
 
 struct CloudFetchResult {
     let workouts: [WorkoutDomainModel]
+    let routines: [RoutineDomainModel]
     let undecodableCount: Int
 }
 
@@ -35,16 +38,48 @@ final class FirebaseSyncService: FirebaseSyncServiceInterface {
     private let dataBase = Firestore.firestore()
     
     
+    //MARK: - Workouts
     func syncWorkoutToCloud(workout: WorkoutDomainModel) async throws {
+        try await save(workout, id: workout.id, in: "workouts")
+    }
+    
+    func deleteWorkoutFromCloud(workoutId: String) async throws {
+        try await userCollection("workouts").document(workoutId).delete()
+    }
+    
+    //MARK: - Routines
+    func syncRoutineToCloud(routine: RoutineDomainModel) async throws {
+        try await save(routine, id: routine.id, in: "routines")
+    }
+    
+    func deleteRoutineFromCloud(routineId: String) async throws {
+        try await userCollection("routines").document(routineId).delete()
+    }
+    
+    //MARK: - Restore
+    func fetchInitialDataFromCloud() async throws -> CloudFetchResult {
+        let (workouts, failedWorkouts) = try await fetchAll(WorkoutDomainModel.self, in: "workouts")
+        let (routines, failedRoutines) = try await fetchAll(RoutineDomainModel.self, in: "routines")
+        
+        return CloudFetchResult(workouts: workouts, routines: routines,
+                                undecodableCount: failedWorkouts + failedRoutines)
+    }
+    
+    //MARK: - Helpers
+    private func userCollection(_ name: String) throws -> CollectionReference {
         guard let uid = Auth.auth().currentUser?.uid else {
             throw FirebaseSyncError.notSignedIn
         }
         
-        let documentRef = dataBase.collection("users").document(uid).collection("workouts").document(workout.id)
+        return dataBase.collection("users").document(uid).collection(name)
+    }
+    
+    private func save<T: Encodable>(_ value: T, id: String, in collection: String) async throws {
+        let documentRef = try userCollection(collection).document(id)
         
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             do {
-                try documentRef.setData(from: workout, merge: true) { error in
+                try documentRef.setData(from: value, merge: true) { error in
                     if let error {
                         continuation.resume(throwing: error)
                     } else {
@@ -57,42 +92,25 @@ final class FirebaseSyncService: FirebaseSyncServiceInterface {
         }
     }
     
-    func fetchInitialWorkoutsFromCloud() async throws -> CloudFetchResult {
-        guard let uid = Auth.auth().currentUser?.uid else {
-            throw FirebaseSyncError.notSignedIn
-        }
+    private func fetchAll<T: Decodable>(_ type: T.Type, in collection: String) async throws -> (values: [T], failed: Int) {
+        let snapshot = try await userCollection(collection).getDocuments()
         
-        let snapshot = try await dataBase.collection("users").document(uid)
-                .collection("workouts").getDocuments()
-        
-        var workouts: [WorkoutDomainModel] = []
+        var values: [T] = []
         var failed = 0
         
         for document in snapshot.documents {
             do{
-                workouts.append(try document.data(as: WorkoutDomainModel.self))
+                values.append(try document.data(as: T.self))
             }catch{
                 failed += 1
-                print("Undecodable cloud workout \(document.documentID): \(error)")
+                print("Undecodable cloud document \(collection)/\(document.documentID): \(error)")
             }
         }
         
-        return CloudFetchResult(workouts: workouts, undecodableCount: failed)
+        return (values, failed)
     }
     
-    
-    
-    func deleteWorkoutFromCloud(workoutId: String) async throws {
-        guard let uid = Auth.auth().currentUser?.uid else {
-            throw FirebaseSyncError.notSignedIn
-        }
-        
-        let documentRef = dataBase.collection("users").document(uid).collection("workouts").document(workoutId)
-        try await documentRef.delete()
-    }
-    
-    
-    
+    //MARK: - Account deletion
     func deleteDataBaseFromFirebase() async throws {
         guard let uid = Auth.auth().currentUser?.uid else{
             let error = NSError(domain: "Auth Error", code: 401, userInfo: [NSLocalizedDescriptionKey: "User do not signin!"])
@@ -105,10 +123,12 @@ final class FirebaseSyncService: FirebaseSyncServiceInterface {
         batch.deleteDocument(userRootRef)
         
         
-        let workoutSnapshot = try await userRootRef.collection("workouts").getDocuments()
-        
-        for document in workoutSnapshot.documents {
-            batch.deleteDocument(document.reference)
+        for collection in ["workouts", "routines"] {
+            let snapshot = try await userRootRef.collection(collection).getDocuments()
+            
+            for document in snapshot.documents {
+                batch.deleteDocument(document.reference)
+            }
         }
         
         try await batch.commit()

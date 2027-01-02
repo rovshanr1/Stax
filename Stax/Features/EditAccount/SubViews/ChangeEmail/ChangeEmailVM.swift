@@ -19,6 +19,7 @@ final class ChangeEmailVM {
         let isUpdateButtonEnabled: CurrentValueSubject<Bool, Never>
         let isLoading: CurrentValueSubject<Bool, Never>
         let errorMessage: PassthroughSubject<String, Never>
+        /// The confirmation link was sent. The address changes only after the user opens it
         let saveCompletion: PassthroughSubject<Void, Never>
     }
     
@@ -32,7 +33,6 @@ final class ChangeEmailVM {
     
     // Services
     private let authService: AuthServiceProtocol
-    private let userService: UserServiceProtocol
     private let userManager: UserManager
     // Initial Items
     
@@ -43,14 +43,12 @@ final class ChangeEmailVM {
     private var cancellables: Set<AnyCancellable> = []
     
     init(authService: AuthServiceProtocol = AuthService(),
-         userService: UserServiceProtocol = UserService(),
          userManager: UserManager
     ) {
         
         self.draftEmail = userManager.currentUser?.email ?? ""
         
         self.authService = authService
-        self.userService = userService
         self.userManager = userManager
         
         self.input = .init(
@@ -116,12 +114,6 @@ final class ChangeEmailVM {
         Task{
             do{
                 try await authService.changeEmail(email: cleanEmail)
-                try await userService.updateEmail(email: cleanEmail)
-                
-                guard var updatedUser = userManager.currentUser else { return }
-                updatedUser.email = cleanEmail
-                
-                userManager.updateUser(updatedUser)
                 
                 await MainActor.run {
                     self.output.isLoading.send(false)

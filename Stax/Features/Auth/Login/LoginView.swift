@@ -13,6 +13,7 @@ class LoginView: UIView {
     //Closurese
     var onTapSignUp: (() -> Void)?
     var onTapLogin: (() -> Void)?
+    var onTapForgotPassword: (() -> Void)?
     var didChangeEmail: ((String) -> Void)?
     var didChangePassword: ((String) -> Void)?
     
@@ -74,6 +75,10 @@ class LoginView: UIView {
         
         contentView.onTappedLogin = { [weak self] in
             self?.onTapLogin?()
+        }
+        
+        contentView.onTappedForgotPassword = { [weak self] in
+            self?.onTapForgotPassword?()
         }
         
         contentView.didChangeEmail = { [weak self] email in

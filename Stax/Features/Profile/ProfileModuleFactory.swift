@@ -15,6 +15,7 @@ protocol ProfileCoordinatorFactory{
     func makeEditProfileCoordinator(navigationController: UINavigationController) -> EditProfileCoordinator
     func makeWorkoutDetailCoordinator(navigationController: UINavigationController, workoutID: String) -> WorkoutDetailCoordinator
     func makeWorkoutSessionCoordinator(navigationController: UINavigationController, workoutID: String) -> WorkoutSessionCoordinator
+    func makeRoutineEditorCoordinator(navigationController: UINavigationController, routine: RoutineDomainModel) -> RoutineEditorCoordinator
 }
 
 struct DefaultProfileModuleFactory: ProfileCoordinatorFactory {
@@ -24,6 +25,7 @@ struct DefaultProfileModuleFactory: ProfileCoordinatorFactory {
     func makeProfileViewController() -> ProfileVC {
         let vm = ProfileVM(
             workoutRepo: dependency.sharedWorkoutRepo,
+            syncManager: dependency.sharedSyncManager,
             userManger: dependency.userManager)
         
         return ProfileVC(viewModel: vm)
@@ -49,5 +51,8 @@ struct DefaultProfileModuleFactory: ProfileCoordinatorFactory {
         return WorkoutSessionCoordinator(navigationController, factory: factory, workoutId: workoutID)
     }
     
-    
+    func makeRoutineEditorCoordinator(navigationController: UINavigationController, routine: RoutineDomainModel) -> RoutineEditorCoordinator {
+        let factory = DefaultRoutineEditorFactory(dependency: dependency)
+        return RoutineEditorCoordinator(navigationController: navigationController, factory: factory, routine: routine)
+    }
 }

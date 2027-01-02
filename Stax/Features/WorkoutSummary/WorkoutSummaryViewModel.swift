@@ -158,9 +158,8 @@ final class WorkoutSummaryViewModel {
     private func saveWorkoutSequentially() async {
         let finalTitle = pendingTitle.isEmpty ? output.defaultTitle.value : pendingTitle
         
-        let savedWorkout: WorkoutDomainModel
         do {
-            savedWorkout = try await workoutRepository.finalizeWorkout(
+            _ = try await workoutRepository.finalizeWorkout(
                 id: workoutID, title: finalTitle, description: pendingDescription, stats: stats
             )
         } catch {
@@ -169,19 +168,17 @@ final class WorkoutSummaryViewModel {
             return
         }
         
-        await syncToCloudIfPossible(workout: savedWorkout)
+        uploadInBackground()
         await syncToHealthKitIfEnabled()
         
         output.finished.send()
     }
     
-    private func syncToCloudIfPossible(workout: WorkoutDomainModel) async {
-        do {
-            try await syncManager.upload(workout)
-        } catch {
-            print("Firebase sync failed: \(error)")
-            output.syncWarning.send("Workout saved locally, but cloud sync failed.")
-        }
+    /// The workout is safe on the device, so the screen does not wait for this. Home shows the progress
+    private func uploadInBackground() {
+        syncManager.markForUpload(.workout(workoutID))
+        syncManager.holdUpload(of: nil)
+        Task { [syncManager] in await syncManager.uploadPending() }
     }
     
     private func syncToHealthKitIfEnabled() async {
@@ -189,8 +186,8 @@ final class WorkoutSummaryViewModel {
         
         do {
             try await healthKitService.saveWorkout(
-                duration: stats.duration, volume: stats.volume, sets: stats.totalSets,
-                calories: stats.caloriesBurned ?? 0, date: workoutDate
+                id: workoutID, startDate: workoutDate, duration: stats.duration,
+                volume: stats.volume, sets: stats.totalSets, calories: stats.caloriesBurned ?? 0
             )
         } catch {
             print("HealthKit sync failed: \(error)")

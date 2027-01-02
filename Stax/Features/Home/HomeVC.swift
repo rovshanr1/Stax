@@ -116,6 +116,30 @@ class HomeVC: UIViewController {
             }
             .store(in: &cancellables)
         
+        vm.output.uploadStatus
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] status in
+                self?.contentView.configureUploadStatus(status)
+            }
+            .store(in: &cancellables)
+        
+        contentView.uploadStatusView.retryButtonTapped = { [weak self] in
+            self?.vm.input.retryUpload.send()
+        }
+        
+        NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)
+            .sink { [weak self] _ in
+                self?.vm.input.retryUpload.send()
+            }
+            .store(in: &cancellables)
+        
+        vm.output.showRoutineEditor
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] routine in
+                self?.didSendEventClosure?(.presentRoutineEditor(routine))
+            }
+            .store(in: &cancellables)
+        
         vm.output.showShareSheet
             .receive(on: DispatchQueue.main)
             .sink { [weak self] text in
@@ -133,7 +157,7 @@ class HomeVC: UIViewController {
         sheetNav.modalPresentationStyle = .pageSheet
         
         if let sheet = sheetNav.sheetPresentationController{
-            sheet.detents = [.custom(resolver: { _ in 190})]
+            sheet.detents = [.custom(resolver: { _ in 247})]
             sheet.prefersGrabberVisible = true
         }
         
@@ -146,6 +170,8 @@ class HomeVC: UIViewController {
                     self.didSendEventClosure?(.editWorkout(id: id))
                 case .share:
                     self.vm.input.shareWorkout.send(id)
+                case .saveAsRoutine:
+                    self.vm.input.saveAsRoutine.send(id)
                 case .delete:
                     self.vm.input.deleteWorkout.send(id)
                 }
